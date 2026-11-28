@@ -245,6 +245,8 @@ body.booting #app { visibility: hidden; }
 /* small phones: help and the wrong-answer line share one place; the live ring steps aside while help is open */
 @media (max-height: 800px) { .help:not([hidden]) + #say { display: none; } }
 @media (max-width: 699px) { #ctl:has(> #help:not([hidden])) > #ring { display: none; } }
+/* phones, number pad with the help open: the help already holds the line under it, and the pad needs the room */
+@media (max-width: 699px) { #ctl:has(.key) > .help:not([hidden]) + #say { display: none; } }
 
 /* ---------- tablets: bigger words and buttons; the subjects fill the screen ---------- */
 @media (min-width: 700px) and (min-height: 700px) {
@@ -471,4 +473,19 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
   .tcard .srow { font-size: 42px; gap: 12px; } .tcard .dotsum { font-size: 26px; padding: 3px 18px; }
   .btn.opt .ochips { font-size: 34px; } .rule .srow { font-size: 46px; }
   .help .srow, .work .srow { font-size: 21px; } .hchip { padding: 0 9px; }
+}
+
+/* phones, number pad with the help open: the help is set tighter and the keys a little shorter, so Check stays on the screen */
+@media (max-width: 699px) {
+  #ctl:has(.key) > #help:not([hidden]) { padding: 7px 12px; }
+  #ctl:has(.key) > #help:not([hidden]) ol { font-size: 15px; line-height: 1.3; padding-left: 20px; }
+  #ctl:has(.key) > #help:not([hidden]) li + li { margin-top: 0; }
+  #ctl:has(.key) > #help:not([hidden]) .sum { margin-top: 1px; padding: 0 8px; border-width: 1.5px; }
+  #ctl:has(> #help:not([hidden])) .key { min-height: 44px; }
+}
+@media (max-height: 760px) and (max-width: 699px) { body:has(#ctl .key):has(#help:not([hidden])) #strip { display: none; } }
+@media (max-height: 700px) and (max-width: 699px) {
+  body:has(#ctl .key):has(#help:not([hidden])) .qhead .count { display: none; }
+  #ctl:has(> #help:not([hidden])) .pad { gap: 6px; }
+  #ctl:has(.key) > #help:not([hidden]) { padding: 5px 12px; }
 }

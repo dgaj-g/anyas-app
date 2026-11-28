@@ -303,23 +303,23 @@
     pairs: () => srowRow('Three minus signs. One pair, and one left over, make a minus.', { signs: [-1, -1, -1], pairs: true, made: -1 })
       + srowRow('Two minus signs. One pair makes a plus.', { signs: [-1, -1], pairs: true, made: 1 }),
     box: () => row('Box times minus 4 equals minus 44.', lineHtml([BOXT, O(T.X), N(-4), EQ, N(-44, { ring: true })]), 'chips')
-      + srowRow('The answer is minus, so the two signs are different: plus and minus.', { signs: [1, -1], made: -1 }),
+      + srowRow('Minus 44 is a minus number, so the box and minus 4 have different signs: plus and minus.', { signs: [1, -1], made: -1 }),
     change: () => row('Box take away 5 equals minus 8.', lineHtml([BOXT, O(MN, 'm'), N(5, { id: 'm', ring: true }), EQ, N(-8)]), 'chips')
       + row('Box equals minus 8 plus 5.', lineHtml([BOXT, EQ, N(-8), O('+', 'm'), N(5, { id: 'm', ring: true })]), 'chips'),
   };
   function cheats() {
     const card = (n, title, pic, words, notes) => `<div class="sheet cheat"><h2><i>${n}</i>${title}</h2>${pic}<p class="sub">${words}</p>${notes.map(x => `<p class="sub note">${x}</p>`).join('')}</div>`;
     return `<section class="screen"><div class="bar"><a class="back" href="${BACK}">Lessons</a><h1>The cheats</h1><span class="pad44"></span></div><div class="cheats tcheats">`
-      + card(1, 'The sign', PIC.both(), SAY.same + '<br>' + SAY.diff, [SAY.noSign, SAY.tell])
+      + card(1, 'The sign', PIC.both(), SAY.same + '<br>' + SAY.diff, [SAY.noSign, SAY.tellCard])
       + card(2, 'The number', PIC.number(), SAY.coverT, [SAY.coverD])
       + card(3, 'Three numbers', PIC.pairs(), SAY.pair + ' ' + SAY.left, [SAY.little])
-      + card(4, `A box with ${T.X} or ${T.D}`, PIC.box(), SAY.boxDiff + '<br>' + SAY.boxSame, [SAY.find])
+      + card(4, `A box with ${T.X} or ${T.D}`, PIC.box(), SAY.boxLook + '<br>' + SAY.boxSame + '<br>' + SAY.boxDiff, [SAY.find])
       + card(5, `A box with + or ${MN}`, PIC.change(), SAY.change, [SAY.first])
       + '</div></section>';
   }
   const END = {
     t1: () => ({ line: SAY.rule, pic: PIC.sign(T.X) }), t2: () => ({ line: SAY.rule, pic: PIC.sign(T.D) }), t3: () => ({ line: SAY.pair, pic: PIC.pairs() }),
-    t4: () => ({ line: SAY.boxDiff, pic: PIC.box() }), t5: () => ({ line: SAY.change, pic: PIC.change() }),
+    t4: () => ({ line: T.box('ta', -4, -44).why, pic: PIC.box() }), t5: () => ({ line: SAY.change, pic: PIC.change() }),
   };
   function seeEnd(R, host, L, ctx, n, marks, again) {
     const e = (END[L.id] || END.t1)();
@@ -388,8 +388,8 @@
     { toks: [N(-2), O(T.X), N(-3), O(T.X), N(-4)], before: { srow: { signs: [-1, -1, -1], pairs: true } }, after: { srow: { signs: [-1, -1, -1], pairs: true, made: -1 } } },
     { toks: [N(-2), O(T.X), N(3), O(T.X), N(-4)], before: { srow: { signs: [-1, -1], pairs: true } }, after: { srow: { signs: [-1, -1], pairs: true, made: 1 } } },
     { toks: [N(-5, { br: true }), { k: 'sq' }], after: { dsum: `${MN}5 ${T.X} ${MN}5` } },
-    { toks: [BOXT, O(T.X), N(-3), EQ, N(-12, { id: 'c' })], before: { mark: ['c'] }, after: { srow: { signs: [0, -1], made: -1 } } },
-    { toks: [BOXT, O(T.X), N(-3), EQ, N(12, { id: 'c' })], before: { mark: ['c'] }, after: { srow: { signs: [0, -1], made: 1 } } },
+    { toks: [BOXT, O(T.X), N(-3), EQ, N(-12, { id: 'c' })], before: { mark: ['c'] }, after: { srow: { signs: [1, -1], made: -1 } } },
+    { toks: [BOXT, O(T.X), N(-3), EQ, N(12, { id: 'c' })], before: { mark: ['c'] }, after: { srow: { signs: [-1, -1], made: 1 } } },
     { toks: [BOXT, O('+', 'm'), N(4, { id: 'm' }), EQ, N(9, { id: 'c' })], before: { mark: ['m'] }, after: { line: [BOXT, EQ, N(9, { id: 'c' }), O(MN, 'm'), N(4, { id: 'm' })], hop: 'm' } },
     { toks: [{ k: 'lb', id: 'b' }, N(-6), O(T.X), N(-5), { k: 'rb', id: 'b' }, O(T.D), BOXT, EQ, N(3)], before: { mark: ['b'] }, after: { mark: ['b'] } },
     { toks: [N(-4), O(MN), N(5)], plain: true },

@@ -94,20 +94,43 @@ function sayFaults(s, q, f) {
   let m;
   const sameSaid = has('Same signs make a plus'), diffSaid = has('Different signs make a minus');
   if (sameSaid !== diffSaid && !add) {
-    if (f.pairSame === undefined) bad('a sign rule that does not belong to this sum');
-    else if (sameSaid !== f.pairSame) bad('the wrong sign rule for these signs');
+    // In a box sum the rule belongs to the number after the equals; in a brackets sum it may instead belong to the two numbers in the brackets.
+    const lead = /The (−?\d+) is (?:minus|plus)\. (?:Same|Different) signs make/.exec(s);
+    const byC = boxy && (lead ? int(lead[1]) === f.C : f.pairSame === undefined);
+    const want = byC ? f.C > 0 : f.pairSame;
+    if (want === undefined) bad('a sign rule that does not belong to this sum');
+    else if (sameSaid !== want) bad('the wrong sign rule for these signs');
   }
-  if ((m = /The signs are (the same|different)/.exec(s)) && !add) {
-    const same = boxy ? f.C > 0 : f.pairSame;
+  if ((m = /[Tt]he signs are (the same|different)/.exec(s)) && !add) {
+    const same = boxy ? f.C > 0 : f.fam === 'boxAdd' ? sg(f.c) === sg(-f.m) : f.pairSame;
     if (same === undefined || (m[1] === 'the same') !== same) bad('says the signs are ' + m[1]);
   }
-  if (has('The answer is minus, so the signs are different') && !(boxy && f.C < 0)) bad('says the answer is minus');
-  if (has('The answer is plus, so the signs are the same') && !(boxy && f.C > 0)) bad('says the answer is plus');
-  if (boxy && (m = /The (\d+) is (minus|plus)\./.exec(s)) && (int(m[1]) !== Math.abs(f.K) || (m[2] === 'minus') !== (f.K < 0))) bad('names the known number wrongly');
-  if ((m = /The box (?:is|must be) (minus|plus)\./.exec(s)) && (!boxy || (m[1] === 'minus') !== (f.truth < 0))) bad('gives the box the wrong sign');
+  if (boxy) {
+    /* Clarity rules for a missing-number sum (28 Nov). She is finding the box, so no number is ever called "the answer";
+       every number is named with its own sign; "same or different" always comes with its reason and names which two. */
+    if (/\banswer\b/i.test(s)) bad('calls something "the answer" in a box sum, where she is finding the box');
+    const re = /The (−?\d+) is (minus|plus)\b/g; let k;
+    while ((k = re.exec(s))) { const n = int(k[1]); if ((n !== f.K && n !== f.C) || (k[2] === 'minus') !== (n < 0)) bad('names a number of this sum or its sign wrongly'); }
+    if ((k = /The (−?\d+) is (?:minus|plus), so (?:the box and the (−?\d+)|the (−?\d+) and the box) have/.exec(s))) {
+      if (int(k[1]) !== f.C) bad('reasons about the two signs from a number that is not after the equals');
+      if (int(k[2] || k[3]) !== f.K || !!k[2] !== (f.boxIdx === 0)) bad('does not name the box and the ' + numS(f.K) + ' in the order they stand');
+    }
+    if ((k = /ha(?:ve|s) (the same sign|different signs|a different sign)/.exec(s))) {
+      if ((k[1] === 'the same sign') !== (f.C > 0)) bad('says "the same sign" or "different signs" wrongly');
+      if (/ have /.test(s) && !/The −?\d+ is (?:minus|plus), so (?:the box and the −?\d+|the −?\d+ and the box) have/.test(s)) bad('says same or different signs with no reason, or without naming which two');
+    }
+    if ((k = /The (−?\d+) is (?:minus|plus)(?:\. The signs are (?:the same|different))?, so the box (?:is|must be) /.exec(s)) && int(k[1]) !== f.K) bad('reasons about the box from a number that is not beside it');
+    if (/the box is (?:minus|plus) too\./.test(s) && f.C < 0) bad('says "too" when the two signs are different');
+  }
+  if ((m = /[Tt]he box (?:is|must be) (minus|plus)(?: too)?\./.exec(s)) && (!boxy || (m[1] === 'minus') !== (f.truth < 0))) bad('gives the box the wrong sign');
   if (has('Times the numbers') && ['times', 'three', 'square', 'boxBr'].indexOf(f.fam) < 0) bad('says times in a sum that is not times');
   if (has('Divide the numbers') && f.fam !== 'divide') bad('says divide in a sum that is not divide');
-  if (has('Put the minus on the number') && !(f.truth < 0)) bad('puts a minus on a plus answer');
+  if ((m = /Put the minus in front of the (\d+)\./.exec(s)) && !(f.truth < 0 && int(m[1]) === Math.abs(f.truth))) bad('puts a minus on a plus answer, or in front of the wrong number');
+  if ((m = /so the answer is (minus|plus)\./.exec(s)) && !add && !boxy && (m[1] === 'minus') !== (f.truth < 0)) bad('gives the answer the wrong sign');
+  if ((m = /The × means times, so work out (\d+) times (\d+)\./.exec(s)) && !(f.pair && f.op === X && int(m[1]) === Math.abs(f.pair[0]) && int(m[2]) === Math.abs(f.pair[1]))) bad('explains the × with the wrong numbers');
+  if ((m = /That makes (\d+)\. Then times it by the last number, (\d+)\./.exec(s)) && !(f.fam === 'three' && int(m[1]) === f.mag[0] * f.mag[1] && int(m[2]) === f.mag[2])) bad('names the wrong numbers for the last times step');
+  if ((m = /Work out (\d+) × (\d+) first/.exec(s)) && !(f.fam === 'boxBr' && f.pair && int(m[1]) === Math.abs(f.pair[0]) && int(m[2]) === Math.abs(f.pair[1]))) bad('names the wrong brackets sum');
+  if ((m = /^Now work out (.+) on the right side\.$/.exec(s)) && !(f.fam === 'box2' && value(m[1]) === f.C)) bad('the sum on the right does not make that');
   if (has('A plus answer needs no sign') && !(f.truth > 0)) bad('calls a minus answer plus');
   if (has('A plus answer needs no sign') && boxy) bad('says "a plus answer" in a box sum, where the answer is the number after the equals');
   if (has('The box is plus, so it needs no sign') && !(boxy && f.truth > 0)) bad('calls the box plus when it is not');
@@ -115,9 +138,9 @@ function sayFaults(s, q, f) {
   if (has('The answer is plus.') && !(f.truth > 0)) bad('says the answer is plus');
   if (f.fam === 'three') {
     const k = f.k, odd = k % 2 === 1;
-    if ((/^One minus sign/.test(s) || has('There is one.') || has('It has no partner')) && k !== 1) bad('counts one minus sign');
-    if ((has('Two minus signs') || has('They make a pair') || has('A pair of minus signs makes a plus')) && k !== 2) bad('counts two minus signs');
-    if ((has('Three minus signs') || /[Oo]ne pair,? (and )?one left over/.test(s)) && k !== 3) bad('counts three minus signs');
+    if ((/^One minus sign/.test(s) || has('There is one.') || has('It has no partner') || has('There is one minus sign')) && k !== 1) bad('counts one minus sign');
+    if ((has('Two minus signs') || has('They make a pair') || has('A pair of minus signs makes a plus') || has('two minus signs make a pair')) && k !== 2) bad('counts two minus signs');
+    if ((has('Three minus signs') || /[Oo]ne pair,? (and )?one left over/.test(s) || has('One minus is left over')) && k !== 3) bad('counts three minus signs');
     if (has('Pair up the minus signs') && k < 2) bad('pairs up a single minus sign');
     if ((has('No minus is left over') || has('No minus sign is left over')) && odd) bad('says no minus is left over');
     if (has('One is left over') && !odd) bad('says one is left over');
@@ -127,7 +150,7 @@ function sayFaults(s, q, f) {
   if ((m = /Move the (−?\d+)\./.exec(s)) && int(m[1]) !== f.m) bad('moves the wrong number');
   if ((m = /The (−?\d+) becomes ([+−]\d+)\./.exec(s)) && (int(m[1]) !== f.m || int(m[2]) !== -f.m || (m[2][0] === '+') !== (-f.m > 0))) bad('the number does not change sign as said');
   if (has('Change side, change sign') && f.m === undefined) bad('changes side in a sum where nothing moves');
-  if ((m = /The box is (−?\d+)\./.exec(s)) && int(m[1]) !== f.truth) bad('names the wrong number for the box');
+  if ((m = /[Tt]he box is (−?\d+)\./.exec(s)) && int(m[1]) !== f.truth) bad('names the wrong number for the box');
   if ((m = /The brackets make (−?\d+)\./.exec(s)) && !(f.fam === 'boxBr' && int(m[1]) === f.K)) bad('the brackets do not make that');
   if ((m = /Check (\d+) ([×÷]) (\d+) again/.exec(s)) && !(f.pair && f.op === m[2] && int(m[1]) === Math.abs(f.pair[0]) && int(m[3]) === Math.abs(f.pair[1]))) bad('asks her to check a different sum');
   const opWord = f.op === X ? 'times' : 'divided by';
@@ -136,15 +159,26 @@ function sayFaults(s, q, f) {
   if (f.fam === 'boxAdd') {
     const same = sg(f.c) === sg(-f.m);
     if ((m = /Both numbers are (plus|minus)/.exec(s)) && !(same && (m[1] === 'minus') === (f.c < 0))) bad('the two numbers are not both ' + m[1]);
-    if (has('Different signs: take away') && same) bad('says different signs');
-    if (has('Same signs: add') && !same) bad('says same signs');
+    const big = Math.max(Math.abs(f.c), Math.abs(f.m)), small = Math.min(Math.abs(f.c), Math.abs(f.m));
+    if ((m = /The (\d+) is bigger(?: and it is (plus|minus))?/.exec(s)) && (same || big === small || int(m[1]) !== big || (m[2] && (m[2] === 'minus') !== (f.truth < 0)))) bad('names the wrong bigger number or its sign');
+    if ((m = /so the sign is (plus|minus)\./.exec(s)) && (m[1] === 'minus') !== (f.truth < 0)) bad('gives the box the wrong sign');
+    if ((m = /take away (\d+) from (\d+)\./.exec(s)) && (same || int(m[1]) !== small || int(m[2]) !== big)) bad('takes away the wrong way round');
+    if ((m = /One is (minus|plus), one is/.exec(s)) && (same || (m[1] === 'minus') !== (f.c < 0))) bad('says one of each sign wrongly');
+    if ((m = /The (\S+) and the (\S+) have (the same sign, so add|different signs, so take away)\./.exec(s)) && !(int(m[1]) === f.c && int(m[2]) === -f.m && (m[3][0] === 't') === same)) bad('names the wrong two numbers, or the wrong rule for them');
+    if (/^In /.test(s) && !/^In (.+?), (both numbers are (plus|minus), so add|one number is minus, so take away)\.$/.test(s)) bad('new-sum reason is not in the known shape: ' + s);
+    if ((m = /^In (.+?), both numbers are (plus|minus), so add\./.exec(s)) && !(m[1] === q.rest && same && (m[2] === 'minus') === (f.c < 0))) bad('names the wrong new sum, or the wrong rule for it');
+    if ((m = /^In (.+?), one number is minus, so take away\./.exec(s)) && !(m[1] === q.rest && !same)) bad('names the wrong new sum, or the wrong rule for it');
   }
   if (has('Anything times 0 is 0') && f.fam !== 'zero') bad('the zero cheat in a sum with no 0');
   if ((m = /The little 2 means (−\d+) × (−\d+), not/.exec(s)) && !(f.fam === 'square' && int(m[1]) === -f.n && int(m[2]) === -f.n)) bad('the little 2 is explained with the wrong number');
   if (has('The little 2 means') && f.fam !== 'square') bad('the little 2 in a sum with none');
   if (has('Do the brackets first') && f.fam !== 'boxBr') bad('brackets first in a sum with no brackets to work out');
-  if (has('No × or ÷?') && !add) bad('says there is no × or ÷');
-  if (has('Brackets hold a number and its sign') && !/\([−+]?\d+\)/.test(q.text)) bad('talks about brackets that are not there');
+  if (has('There is no × or ÷, so') && !add) bad('says there is no × or ÷');
+  if ((m = /\(([−+]\d+)\) is (minus|plus) (\d+)\. \(([−+]\d+)\) is (minus|plus) (\d+)\./.exec(s)) && !(f.pair && /\([−+]\d+\)/.test(q.text) && int(m[1]) === f.pair[0] && int(m[4]) === f.pair[1]
+    && (m[2] === 'minus') === (f.pair[0] < 0) && (m[5] === 'minus') === (f.pair[1] < 0) && int(m[3]) === Math.abs(f.pair[0]) && int(m[6]) === Math.abs(f.pair[1]))) bad('reads the brackets wrongly');
+  if ((m = /The (−\d+) and the (−\d+) both have a minus sign/.exec(s)) && !(f.pair && int(m[1]) === f.pair[0] && int(m[2]) === f.pair[1])) bad('the two numbers do not both have a minus sign');
+  if ((m = /The (\d+) has no sign in front/.exec(s)) && !(f.pair && f.pair.indexOf(int(m[1])) >= 0 && !/\+\d/.test(q.text))) bad('that number is not one with no sign in front');
+  if (has('Neither number has a sign in front') && !(f.pair && f.pair[0] > 0 && f.pair[1] > 0 && !/\+\d/.test(q.text))) bad('a number here does have a sign in front');
   if (has('Both numbers are minus.') && f.fam !== 'boxAdd' && !add && !(f.pair && f.pair[0] < 0 && f.pair[1] < 0)) bad('the two numbers are not both minus');
   if (has('A number with no sign is a plus number') && !(f.pair && (f.pair[0] > 0 || f.pair[1] > 0) && !/\+\d/.test(q.text))) bad('no number here is without its sign');
   if (has('One number is minus. One is plus.') && f.pairSame !== false) bad('the signs are not one of each');
@@ -181,7 +215,7 @@ function shown(steps, q, f) {
     if (!h || typeof h.say !== 'string' || !h.say) return out.push('a help step with no words');
     SAID.add(h.say);
     Object.keys(h).forEach(k => { if (['say', 'show', 'sums', 'srow', 'mark'].indexOf(k) < 0) out.push('unknown help key ' + k); });
-    if (words(h.say) > 10) out.push('help step over 10 words: ' + h.say);
+    if (words(h.say) > 14) out.push('help step over 14 words: ' + h.say);
     sayFaults(h.say, q, f).forEach(x => out.push(x));
     if (h.show !== undefined && !(f.pair && h.show === signedS(f.pair[0]) + ' and ' + signedS(f.pair[1]))) out.push('help shows numbers that are not this sum: ' + h.show);
     if (h.srow) rowFaults(h.srow, q, f).forEach(x => out.push(x));
@@ -196,6 +230,13 @@ function shown(steps, q, f) {
   return { out, open, closed };
 }
 function hpFaults(hp, q, f, s) {
+  if (s.type === 'pick' && s.look === 'team' && f.K !== undefined) {   // "Which signs make a plus?": the help is the two sign rules, each with its own true picture
+    const o = [], want = [[CHEATS.same, [-1, -1], 1], [CHEATS.diff, [1, -1], -1]];
+    if (!Array.isArray(hp) || hp.length !== 2) return ['help for "' + s.job + '": is not the two sign rules'];
+    hp.forEach((h, i) => { SAID.add(h.say);
+      if (h.say !== want[i][0] || Object.keys(h).sort().join() !== 'say,srow' || JSON.stringify(h.srow) !== JSON.stringify({ signs: want[i][1], made: want[i][2] })) o.push('help for "' + s.job + '": step ' + (i + 1) + ' is not "' + want[i][0] + '" with its picture'); });
+    return o;
+  }
   const r = shown(hp, q, f), out = r.out.map(x => 'help for "' + s.job + '": ' + x);
   const bad = msg => out.push('help for "' + s.job + '": ' + msg);
   if (r.open.length > 1) bad('more than one "?" sum');
@@ -212,7 +253,7 @@ function thenFaults(th, q, f, st, mode) {
   if (!th || typeof th.say !== 'string' || !th.say) return ['a picture step with no words'];
   SAID.add(th.say);
   Object.keys(th).forEach(k => { if (THEN_KEYS.indexOf(k) < 0) out.push('unknown picture key ' + k); });
-  if (words(th.say) > 10) out.push('picture line over 10 words: ' + th.say);
+  if (words(th.say) > 14) out.push('picture line over 14 words: ' + th.say);
   sayFaults(th.say, q, f).forEach(x => out.push(x));
   if (th.srow) rowFaults(th.srow, q, f).forEach(x => out.push(x));
   if (th.line) {
@@ -242,7 +283,7 @@ function thenFaults(th, q, f, st, mode) {
 function jobFaults(s, q, f) {
   const out = [], j = s.job;
   let m;
-  if ((m = /^Now work out (.+)\.$/.exec(j)) && value(m[1]) !== f.truth) out.push('asks for a sum that does not make the answer: ' + j);
+  if ((m = /^Now work out (.+?)(?: to find the box)?\.$/.exec(j)) && value(m[1]) !== f.truth) out.push('asks for a sum that does not make the answer: ' + j);
   if ((m = /What is (.+)\?$/.exec(j)) && q.text.indexOf(m[1]) < 0) out.push('asks about a sum that is not on the screen: ' + j);
   if ((m = /What does (.+) mean\?$/.exec(j)) && m[1] !== q.text) out.push('asks what a different sum means: ' + j);
   if ((m = /^The (−?\d+) changes side/.exec(j)) && int(m[1]) !== f.m) out.push('names the wrong number to move: ' + j);
@@ -268,16 +309,26 @@ function pickFaults(s, q, f) {
     sayFaults(w, q, f).forEach(x => out.push(x));
   });
   let want;
+  if (boxy && /\banswer\b/i.test(s.job)) bad('calls something "the answer" in a box sum, where she is finding the box');
   if (s.look === 'team') {
-    if (labels !== 'Same|Different') bad('Same and Different are not in their places');
-    if (f.fam === 'box') {   // "same or different" must say WHICH two signs: the box and the number beside it, in the order they stand
-      const mm = /The box and the (−?\d+):|The (−?\d+) and the box:/.exec(s.job);
-      if (!mm || int(mm[1] || mm[2]) !== f.K || !!mm[1] !== (f.boxIdx === 0)) bad('does not say which two signs: the box and the ' + f.K);
+    if (f.fam === 'box') {   // she cannot see the sign of the box, so the question is about what she CAN see: the number after the equals
+      if (labels !== 'Same signs|Different signs') bad('"Same signs" and "Different signs" are not in their places');
+      const mm = /^The (−?\d+) after the equals is (minus|plus)\. Which signs make a (minus|plus)\?$/.exec(s.job);
+      if (!mm || int(mm[1]) !== f.C || mm[2] !== mm[3] || (mm[2] === 'minus') !== (f.C < 0)) bad('does not ask about the number after the equals, ' + numS(f.C) + ', with its own sign');
+      want = f.C > 0 ? 'same' : 'diff';
+    } else {
+      if (labels !== 'Same|Different') bad('Same and Different are not in their places');
+      want = boxy || f.pairSame === undefined ? undefined : f.pairSame ? 'same' : 'diff';
     }
-    want = boxy ? (/answer/.test(s.job) ? (f.C > 0 ? 'same' : 'diff') : undefined) : f.pairSame === undefined ? undefined : f.pairSame ? 'same' : 'diff';
   } else if (s.look === 'sign') {
     if (labels !== 'Plus|Minus') bad('Plus and Minus are not in their places');
-    const v = /box/.test(s.job) === boxy ? f.truth : NaN;
+    let v = NaN;
+    if (boxy) {   // the sign of the box is never asked for bare: the line says which number to look at
+      const mm = /^Look at the (−?\d+)(?:, then the (−?\d+))?\. Which sign does the box get\?$/.exec(s.job);
+      if (!mm) bad('asks for the sign of the box without saying where to look');
+      else if (mm[2] === undefined ? int(mm[1]) !== f.K : (int(mm[1]) !== f.C || int(mm[2]) !== f.K)) bad('points at the wrong number for the sign of the box');
+      else v = f.truth;
+    } else if (!/box/.test(s.job)) v = f.truth;
     want = v < 0 ? 'minus' : v > 0 ? 'plus' : undefined;
   } else if (s.look === 'chips') {
     if (f.m !== undefined) { want = f.m < 0 ? 'plus' : 'minus'; if (labels !== '+' + Math.abs(f.m) + '|' + M + Math.abs(f.m)) bad('the two chips are not the number with each sign'); }
@@ -338,6 +389,11 @@ function stepsFaults(q, f, steps, fin, mode) {
     if (s.type === 'pick') pickFaults(s, q, f).forEach(bad);
     if (s.type === 'tap') tapFaults(s, q, f, st).forEach(bad);
     if (s.type === 'pad') midPadFaults(s, q, f).forEach(bad);
+    if (s.type === 'pick' && s.look === 'sign' && f.K !== undefined && typeof s.job === 'string') {
+      const both = /, then the /.test(s.job);
+      if (mode === 'try' && !both) bad('asks for the sign of the box without pointing at the number after the equals: ' + s.job);
+      if (mode === 'see' && !both && !(lastThen && /have (?:the same sign|different signs)\.$/.test(lastThen.say || ''))) bad('asks for the sign of the box before the screen has said if the two signs are the same: ' + s.job);
+    }
     hpFaults(s.hp, q, f, s).forEach(bad);
     const thens = s.then ? [].concat(s.then) : [];
     if (!thens.length) bad('a step that shows nothing after the tap');
@@ -391,7 +447,7 @@ function check(q) {
   beats.forEach(b => {
     if (typeof b.say !== 'string' || !b.say) return bad('a working line with no words');
     SAID.add(b.say);
-    if (words(b.say) > 10) bad('working line over 10 words: ' + b.say);
+    if (words(b.say) > 14) bad('working line over 14 words: ' + b.say);
     sayFaults(b.say, q, f).forEach(bad);
     if (b.sum === undefined && !b.srow) bad('a working line with nothing to look at: ' + b.say);
     if (b.srow) rowFaults(b.srow, q, f).forEach(bad);
@@ -554,29 +610,31 @@ function sheetFaults(list, kinds) {
 const CHEATS = {
   same: 'Same signs make a plus.', diff: 'Different signs make a minus.', rule: 'Same signs make a plus. Different signs make a minus.',
   coverT: 'Cover the signs. Times the numbers.', coverD: 'Cover the signs. Divide the numbers.', noSign: 'A number with no sign is a plus number.',
-  brackets: 'Brackets hold a number and its sign.', zero: 'Anything times 0 is 0.', pair: 'Pair up the minus signs. A pair makes a plus.',
+  zero: 'Anything times 0 is 0.', pair: 'Pair up the minus signs. A pair makes a plus.',
   left: 'One left over makes a minus.', noLeft: 'No minus sign is left over. The answer is plus.', little: 'The little 2 means times by itself.',
-  boxDiff: 'The answer is minus, so the signs are different.', boxSame: 'The answer is plus, so the signs are the same.', find: 'Cover the signs. Find the number.',
-  change: 'Change side, change sign.', first: 'Do the brackets first.', tell: 'No × or ÷? Add or take away.', putMinus: 'Put the minus on the number.', noNeed: 'A plus answer needs no sign.', boxNoNeed: 'The box is plus, so it needs no sign.',
+  boxLook: 'Look at the number after the equals.', boxSame: 'If it is plus, the box and the other number have the same sign.', boxDiff: 'If it is minus, they have different signs.', find: 'Cover the signs. Find the number in the box.',
+  change: 'Change side, change sign.', first: 'Do the brackets first.', tell: 'There is no × or ÷, so add or take away.', tellCard: 'If a sum has no × or ÷, add or take away.', noNeed: 'A plus answer needs no sign.', boxNoNeed: 'The box is plus, so it needs no sign.',
 };
+const CARD_ONLY = ['boxLook', 'boxSame', 'boxDiff', 'noSign', 'tellCard'];   // said on the cheats card only: on a sum the app names the real numbers instead
 function cheatFaults(SAY, said) {
-  const out = [];
+  const out = [], card = require('fs').readFileSync(require('path').join(__dirname, '../../js/timesplay.js'), 'utf8');
   Object.keys(CHEATS).forEach(k => {
     if (SAY[k] !== CHEATS[k]) out.push(`cheat "${k}" has changed its words: ${SAY[k]}`);
-    if (words(CHEATS[k]) > 10) out.push('cheat over 10 words: ' + CHEATS[k]);
-    if (said && ![...said].some(s => s.indexOf(CHEATS[k]) >= 0)) out.push('cheat never used on a sum: ' + CHEATS[k]);
+    if (words(CHEATS[k]) > 14) out.push('cheat over 14 words: ' + CHEATS[k]);
+    if (CARD_ONLY.indexOf(k) >= 0) { if (card.indexOf('SAY.' + k) < 0) out.push('cheat not on the cheats card: ' + CHEATS[k]); if (/\banswer\b/i.test(CHEATS[k])) out.push('a box cheat that says "the answer": ' + CHEATS[k]); }
+    else if (said && ![...said].some(s => s.indexOf(CHEATS[k]) >= 0)) out.push('cheat never used on a sum: ' + CHEATS[k]);
   });
   if (Mn.SAY.mm.indexOf(CHEATS.same) < 0 || Mn.SAY.pm.indexOf(CHEATS.diff) < 0) out.push('Minus numbers no longer says the sign cheat in the same words');
   return out;
 }
 const WARM_KEY = [
-  ['Times: two minus numbers. What sign is the answer?', 'Plus'], ['Times: one minus number, one plus number. What sign is the answer?', 'Minus'],
-  ['What do you look at first in a times sum?', 'The signs'], ['Divide: two minus numbers. What sign is the answer?', 'Plus'],
-  ['Divide: one plus number, one minus number. What sign is the answer?', 'Minus'], ['A number has no sign in front. What is it?', 'A plus number'],
+  ['You times a minus number by a minus number. What sign is the answer?', 'Plus'], ['You times a minus number by a plus number. What sign is the answer?', 'Minus'],
+  ['What do you look at first in a times sum?', 'The signs'], ['You divide a minus number by a minus number. What sign is the answer?', 'Plus'],
+  ['You divide a plus number by a minus number. What sign is the answer?', 'Minus'], ['A number has no sign in front. What is it?', 'A plus number'],
   ['A times sum has three minus signs. What sign is the answer?', 'Minus'], ['A times sum has two minus signs. What sign is the answer?', 'Plus'],
-  ['What does the little 2 in (−5)² mean?', '−5 × −5'], ['□ × −3 = −12. The box and the −3: same signs or different?', 'Different'],
-  ['□ × −3 = 12. The box and the −3: same signs or different?', 'The same'], ['A number changes side. What happens to its sign?', 'It changes'],
-  ['Which part of a sum do you do first?', 'The brackets'], ['−4 − 5 has no × or ÷. What do you do?', 'Add or take away'], ['−3 − 6: do the two minus signs make a plus?', 'No'],
+  ['What does the little 2 in (−5)² mean?', '−5 × −5'], ['□ × −3 = −12. Is the box plus or minus?', 'Plus'],
+  ['□ × −3 = 12. Is the box plus or minus?', 'Minus'], ['A number moves across the equals sign. What happens to its sign?', 'It changes'],
+  ['Which part of a sum do you do first?', 'The brackets'], ['−4 − 5 has no × or ÷. What do you do?', 'Add or take away'], ['In −3 − 6, do the two minus signs make a plus?', 'No'],
 ];
 function warmFaults(list, lessons) {
   const out = [];
@@ -586,7 +644,18 @@ function warmFaults(list, lessons) {
     if (!key) out.push('warm-up not in the answer key: ' + w.ask); else if (key[1] !== w.right) out.push(`warm-up "${w.ask}" marks "${w.right}" right, the key says "${key[1]}"`);
     if (w.right === w.wrong) out.push('warm-up choices are the same: ' + w.right);
     if (words(w.ask) > 14) out.push('warm-up question over 14 words: ' + w.ask);
-    if (words(w.why) > 10) out.push('warm-up reason over 10 words: ' + w.why);
+    if (words(w.why) > 18) out.push('warm-up reason over 18 words: ' + w.why);
+    const bm = /^(□ [×÷] −?\d+ = −?\d+)\. (.*)$/.exec(w.ask);   // a warm-up about a box sum: its reason must be true of that sum, by the same rules as the lesson
+    if (bm) {
+      const wq = { text: bm[1] }, wf = facts(wq);
+      if (!wf || wf.K === undefined) out.push('warm-up sum cannot be read: ' + w.ask);
+      else {
+        sayFaults(w.why, wq, wf).forEach(x => out.push('warm-up "' + w.ask + '": ' + x));
+        if (bm[2] !== 'Is the box plus or minus?') out.push('warm-up box question is not "Is the box plus or minus?": ' + w.ask);
+        else if (w.right !== (wf.truth < 0 ? 'Minus' : 'Plus')) out.push('warm-up "' + w.ask + '" marks the wrong sign for the box');
+        if (!/[Tt]he box (?:is|must be) (?:minus|plus)/.test(w.why)) out.push('warm-up reason never says the sign of the box: ' + w.why);
+      }
+    }
     [w.right, w.wrong].forEach(o => { if (words(o) > 6) out.push('warm-up choice over 6 words: ' + o); });
     if (!lessons.some(L => L.warm.some(g => g.indexOf(i) >= 0))) out.push('warm-up never asked: ' + w.ask);
   });
@@ -662,11 +731,11 @@ const controls = [
   ['covered sum that is false', () => T.two(D, -28, -4), q => { q.fin[0].dsum = '28 ÷ 4 = 8'; }],
   ['covered sum still wearing its minus', () => T.two(X, -4, 3), q => { q.fin[0].dsum = '−4 × 3 = −12'; }],
   ['help that prints the answer', () => T.two(X, -4, 3), q => { q.help[2].sums = ['4 × 3 = 12']; }],
-  ['help step of 12 words', () => T.two(X, -4, 3), q => { q.help[1].say = 'Different signs make a minus so the answer here is a minus.'; }],
+  ['help step of 16 words', () => T.two(X, -4, 3), q => { q.help[1].say = 'Different signs make a minus so the answer to this sum here will be a minus number.'; }],
   ['slip equal to the right answer', () => T.two(X, -4, 3), q => { q.slips.push({ value: q.answer, tag: 'sign', say: 'Right number, wrong sign.' }); }],
   ['no slip for the wrong sign', () => T.two(X, -4, 3), q => { q.slips = q.slips.filter(s => s.tag !== 'sign'); }],
   ['wrong option with no "Look again."', () => T.two(X, -4, 3), q => { q.try[0].wrong = { plus: 'Different signs make a minus.' }; }],
-  ['"Put the minus" on a plus answer', () => T.two(X, -4, -3), q => { q.fin[1].say = 'Put the minus on the number.'; }],
+  ['"Put the minus" on a plus answer', () => T.two(X, -4, -3), q => { q.fin[1].say = 'Put the minus in front of the 12.'; }],
   ['says "same signs" when they are different', () => T.two(X, -4, 3), q => { q.beats[0].say = 'Same signs make a plus.'; }],
   ['job line of 16 words', () => T.two(X, -4, 3), q => { q.try[0].job = 'Look at the two signs in this sum and say which sign the answer will get.'; }],
   ['Try it with no answer pad', () => T.two(X, -4, 3), q => { q.try.pop(); }],
@@ -683,9 +752,22 @@ const controls = [
   ['three numbers: says a pair when one is left over', () => T.three(-4, -3, -5), q => { q.help[1].say = 'No minus sign is left over. The answer is plus.'; }],
   ['square: the wrong meaning marked right', () => T.square(3), q => swap(q.see[0], 'two', 'Look again. The little 2 means times by itself.')],
   ['square: no slip for the minus answer', () => T.square(3), q => { q.slips = q.slips.filter(s => s.tag !== 'squareMinus'); }],
-  ['box: wrong sign marked for the box', () => T.box('ta', -4, -44), q => swap(q.see[1], 'minus', 'Look again. The 4 is minus. The signs are different.')],
-  ['box: "same or different" does not say which two signs', () => T.box('ta', -4, -44), q => { q.see[0].job = 'Look at the answer. Same or different signs?'; }],
-  ['box: names the wrong number beside the box', () => T.box('ta', -4, -44), q => { q.see[0].job = 'Look at the answer. The box and the −44: same signs or different?'; }],
+  ['box: wrong sign marked for the box', () => T.box('ta', -4, -44), q => swap(q.see[1], 'minus', 'Look again. The −4 is minus. The box has a different sign.')],
+  ['box: first question does not name the number after the equals', () => T.box('ta', -4, -44), q => { q.see[0].job = 'Look at the answer. Same or different signs?'; }],
+  ['box: first question names the wrong number after the equals', () => T.box('ta', -4, -44), q => { q.see[0].job = 'The −4 after the equals is minus. Which signs make a minus?'; }],
+  ['box: first question gives the number after the equals the wrong sign', () => T.box('ta', -4, -44), q => { q.see[0].job = 'The −44 after the equals is plus. Which signs make a plus?'; }],
+  ['box: asks "same or different" about a box she cannot see', () => T.box('ta', -10, 90), q => { q.see[0].job = 'Look at the answer. The box and the −10: same signs or different?'; }],
+  ['box: first-question help is the old two fragments', () => T.box('ta', -10, 90), q => { q.see[0].hp = [{ say: 'Look at the number after the equals.' }, { say: 'A minus answer: different signs. A plus answer: the same.' }]; }],
+  ['box: first-question help with one rule only', () => T.box('ta', -4, -44), q => { q.see[0].hp.pop(); }],
+  ['box: buttons say Same and Different without "signs"', () => T.box('ta', -4, -44), q => { q.see[0].opts[0].label = 'Same'; q.see[0].opts[1].label = 'Different'; }],
+  ['box: calls the number after the equals "the answer"', () => T.box('ta', -4, -44), q => { q.beats[0].say = 'The answer is minus, so the signs are different.'; }],
+  ['box: same or different with no reason', () => T.box('ta', -4, -44), q => { q.see[0].then.say = 'The box and the −4 have different signs.'; }],
+  ['box: names the −4 as "the 4"', () => T.box('ta', -4, -44), q => { q.see[1].then.say = 'The 4 is minus. The signs are different, so the box is plus.'; }],
+  ['box: asks for the sign of the box with nowhere to look', () => T.box('ta', -4, -44), q => { q.try[0].job = 'Which sign does the box get?'; }],
+  ['box: Try it points only at the number beside the box', () => T.box('ta', -4, -44), q => { q.try[0].job = 'Look at the −4. Which sign does the box get?'; }],
+  ['box: names the two numbers in the wrong order', () => T.box('tb', -4, -44), q => { q.beats[0].say = 'The −44 is minus, so the box and the −4 have different signs.'; }],
+  ['box: says "the same sign" when the signs are different', () => T.box('ta', -4, -44), q => { q.help[0].say = 'The −44 is minus, so the box and the −4 have the same sign.'; }],
+  ['box: reasons about the box from the number after the equals', () => T.box('ta', -4, -44), q => { q.beats[1].say = 'The −44 is minus. The signs are different, so the box is plus.'; }],
   ['box divided by a number: help leaves out the times sum', () => T.box('da', -11, 7), q => { q.help[2].sums = ['? ÷ 11 = 7']; }],
   ['number divided by a box: help leaves out the sum she can do', () => T.box('db', -55, -5), q => { q.help[2].sums = ['55 ÷ ? = 5']; }],
   ['number divided by a box: the sum beside it is the wrong one', () => T.box('db', -55, -5), q => { q.help[2].sums = ['55 ÷ ? = 5', '5 × 55 = ?']; }],
@@ -693,10 +775,19 @@ const controls = [
   ['box: called plus when the box is minus', () => T.box('ta', -5, 10), q => { q.fin[2].say = 'The box is plus, so it needs no sign.'; }],
   ['box: covered sum with the wrong number', () => T.box('ta', -4, -44), q => { q.fin[1].dsum = '12 × 4 = 44'; }],
   ['box: answer that does not fit the sum', () => T.box('db', -6, 3), q => { q.answer = 2; }],
-  ['box: says the answer is plus when it is minus', () => T.box('ta', -4, -44), q => { q.beats[0].say = 'The answer is plus, so the signs are the same.'; }],
+  ['box: says the number after the equals is plus when it is minus', () => T.box('ta', -4, -44), q => { q.beats[0].say = 'The −44 is plus, so the box and the −4 have the same sign.'; }],
   ['add box: the number keeps its sign when it moves', () => T.boxAdd('g', -5, 13), q => { q.see[1].then.line[3].v = M; }],
   ['add box: "becomes" marked wrong', () => T.boxAdd('g', -5, 13), q => swap(q.try[0], 'minus', 'Look again. Change side, change sign.')],
   ['add box: pad asks for the wrong sum', () => T.boxAdd('h', -3, 4), q => { q.try[1].job = 'Now work out 4 − 3.'; }],
+  ['"Put the minus" in front of the wrong number', () => T.two(X, -4, 3), q => { q.fin[1].say = 'Put the minus in front of the 13.'; }],
+  ['says a number has no sign when it has one', () => T.two(X, -4, 3), q => { q.help[0].say = 'The 4 has no sign in front, so it is plus.'; }],
+  ['says both numbers are minus when one is plus', () => T.two(X, -4, 3), q => { q.help[0].say = 'The −4 and the −3 both have a minus sign.'; }],
+  ['times slip explains the × with the wrong numbers', () => T.two(X, -4, 3), q => { q.slips.find(s => s.tag === 'added').say = 'You added. The × means times, so work out 4 times 5.'; }],
+  ['three: counts one minus sign when there are two', () => T.three(-2, -3, 4), q => { q.see[1].wrong = { minus: 'Look again. There is one minus sign, so the answer is minus.' }; }],
+  ['three: last step names the wrong number', () => T.three(-2, -3, 4), q => { q.fin[1].say = 'That makes 6. Then times it by the last number, 5.'; }],
+  ['box: says the signs are the same when they differ', () => T.box('ta', -4, -44), q => { q.beats[1].say = 'The −4 is minus. The signs are the same, so the box is plus.'; }],
+  ['add box: names the wrong bigger number', () => T.boxAdd('h', 3, 4), q => { q.fin[1].say = 'The 3 is bigger and it is plus, so the box is 1.'; }],
+  ['add box: says the signs are the same when they differ', () => T.boxAdd('h', 3, 4), q => { q.beats[1].say = 'The 4 and the −3 have the same sign, so add.'; }],
   ['add box: no slip for the number that did not change sign', () => T.boxAdd('g', -5, 13), q => { q.slips = q.slips.filter(s => s.tag !== 'notFlipped'); }],
   ['brackets: wrong answer for the brackets', () => T.boxBr('d', -6, -5, 3), q => { q.try[0].answer = -30; q.try[0].slips = [{ value: 30, say: 'Look again. Same signs make a plus.' }]; }],
   ['two steps: help prints the finished line', () => T.box2(-2, 5, 8), q => { q.help[2].sums = [q.full]; }],

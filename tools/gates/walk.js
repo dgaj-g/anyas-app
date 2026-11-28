@@ -3,7 +3,7 @@
    First start the test server:   node tools/mock-server.js 8787
    Then:   NODE_PATH=$(npm root -g) node tools/gates/walk.js <out-dir> [390x844 375x667 820x1180 1180x820]
    It fails on: a console error, words spilling out of a button, a work screen that scrolls, a tap target under 44px,
-   a job line over 14 words, a help step over 10 words, a wrong answer marked right, a score that did not reach the sheet. */
+   a job line over 14 words, a help step over 14 words, a wrong answer marked right, a score that did not reach the sheet. */
 const puppeteer = require('puppeteer'), fs = require('fs'), path = require('path');
 const BASE = process.env.BASE || 'http://localhost:8787', API = BASE + '/api';
 const OUT = path.resolve(process.argv[2] || 'walk-out');
@@ -38,7 +38,7 @@ function fitCheck(o) {            // runs inside the page
     if (px < 11.5) out.push('a number on the picture is only ' + px.toFixed(1) + 'px tall: ' + el.textContent); });
   const job = all('.job')[0]; if (job && words(job.textContent) > 14) out.push('job line over 14 words: ' + job.textContent);
   const steps = all('.help li'); if (steps.length > 3) out.push('more than 3 help steps');
-  steps.forEach(li => { const say = li.querySelector('.say') || li; if (words(say.textContent) > 10) out.push('help step over 10 words: ' + say.textContent); });
+  steps.forEach(li => { const say = li.querySelector('.say') || li; if (words(say.textContent) > 14) out.push('help step over 14 words: ' + say.textContent); });
   all('.help .sum').forEach(el => { const r = el.getBoundingClientRect(), box = el.closest('.help').getBoundingClientRect();
     if (el.scrollWidth > el.clientWidth + 1 || r.right > box.right - 3 || r.height > parseFloat(getComputedStyle(el).fontSize) * 2.6) out.push('a help sum does not fit on one line: ' + el.textContent); });
   if (all('.help').some(h => /object Object|undefined|NaN/.test(h.textContent))) out.push('the help shows broken words');
@@ -366,7 +366,7 @@ async function minus(first) {
 /* ---------- Times and divide ---------- */
 const TIMES_N = { t1: 10, t2: 8, t3: 8, t4: 8, t5: 8, tmix: 12 };
 const TIMES_SAY = ['Same signs make a plus. Different signs make a minus.', 'Cover the signs. Times the numbers.', 'Cover the signs. Divide the numbers.', 'Pair up the minus signs. A pair makes a plus.',
-  'One left over makes a minus.', 'The answer is minus, so the signs are different.', 'The answer is plus, so the signs are the same.', 'Change side, change sign.', 'Do the brackets first.'];
+  'One left over makes a minus.', 'Look at the number after the equals.', 'If it is plus, the box and the other number have the same sign.', 'If it is minus, they have different signs.', 'Change side, change sign.', 'Do the brackets first.'];
 const tfam = k => (/^add:/.test(k) ? 'add' : /^xb/.test(k) ? 'xb' : k === 'x0' ? 'x0' : /^x/.test(k) ? 'x' : /^d/.test(k) ? 'd' : /^3/.test(k) ? '3' : /^bt/.test(k) ? 'bt' : /^bd/.test(k) ? 'bd' : /^a[ghqm]$/.test(k) ? 'ba' : k);
 /* The walker works every sum out for itself, from the words on the screen. */
 const tcalc = t => { try { return Function('"use strict"; return (' + t.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/').replace(/²/g, '**2').replace(/\(\+/g, '(') + ');')(); } catch (e) { return NaN; } };
@@ -616,7 +616,7 @@ async function controls(browser) {   // the checker must catch planted faults, o
     ['taller than the screen', () => { const d = document.createElement('div'); d.style.height = '1500px'; document.querySelector('#app').appendChild(d); }],
     ['scrolls sideways', () => { const d = document.createElement('div'); d.style.cssText = 'width:900px;height:4px'; document.querySelector('#app').appendChild(d); }],
     ['number on the picture is only', () => { document.querySelectorAll('.pic .dg-label').forEach(t => { t.style.fontSize = '5px'; }); }],
-    ['help step over 10 words', () => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li><span class="say">Add the two angles you can see and then take that away from 180.</span><b class="sum">65 + 40 = 105</b></li></ol>'; }],
+    ['help step over 14 words', () => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li><span class="say">Add the two angles you can see together and then take that total away from 180 degrees.</span><b class="sum">65 + 40 = 105</b></li></ol>'; }],
     ['a help sum does not fit on one line', () => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li><span class="say">Add the two angles.</span><b class="sum">65 + 40 + 65 + 40 + 65 + 40 + 65 + 40 + 65 + 40 + 65 + 40 = 630</b></li></ol>'; }],
     ['the help shows broken words', () => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li>[object Object]</li></ol>'; }],
   ];
@@ -630,7 +630,7 @@ async function controls(browser) {   // the checker must catch planted faults, o
   const total = plant.length + 5;
   await p.goto(`${BASE}/?fast=1&seed=7#/maths/minus/m2/try`, { waitUntil: 'load' }); await p.reload({ waitUntil: 'load' }); await p.waitForSelector('#ctl [data-v]', { visible: true, timeout: 8000 });
   await p.evaluate(() => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li><span class="say">Look at both of the numbers and decide if their signs are the same or not.</span></li></ol>'; });
-  if ((await p.evaluate(fitCheck, { noScroll: true })).out.some(m => m.indexOf('help step over 10 words') >= 0)) caught++; else fails.push('CONTROL NOT CAUGHT: a long help step on a minus screen');
+  if ((await p.evaluate(fitCheck, { noScroll: true })).out.some(m => m.indexOf('help step over 14 words') >= 0)) caught++; else fails.push('CONTROL NOT CAUGHT: a long help step on a minus screen');
   await p.goto(`${BASE}/?fast=1&seed=7#/maths/minus`, { waitUntil: 'load' }); await p.evaluate(() => { Minus.judge = () => ({ right: true }); });
   await p.evaluate(() => { location.hash = '#/maths/minus/m2/quiz'; }); await sleep(300);
   let hit = false;
@@ -644,7 +644,7 @@ async function controls(browser) {   // the checker must catch planted faults, o
   // Times and divide: a long help step, and a wrong answer that the app marks right
   await p.goto(`${BASE}/?fast=1&seed=7#/maths/times`, { waitUntil: 'load' }); await p.evaluate(() => { location.hash = '#/maths/times/t1/try'; }); await p.waitForSelector('#ctl [data-v]', { visible: true, timeout: 8000 });
   await p.evaluate(() => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li><span class="say">Look at both of the numbers and decide if their signs are the same or not.</span></li></ol>'; });
-  if ((await p.evaluate(fitCheck, { noScroll: true })).out.some(m => m.indexOf('help step over 10 words') >= 0)) caught++; else fails.push('CONTROL NOT CAUGHT: a long help step on a times screen');
+  if ((await p.evaluate(fitCheck, { noScroll: true })).out.some(m => m.indexOf('help step over 14 words') >= 0)) caught++; else fails.push('CONTROL NOT CAUGHT: a long help step on a times screen');
   await p.evaluate(() => { location.hash = '#/maths/times/t3/see'; }); await p.waitForSelector('#line button.tapnum', { visible: true, timeout: 8000 });
   await p.evaluate(() => { const b = document.querySelector('#line button.tapnum'); b.style.cssText = 'height:30px;min-height:0'; });
   if ((await p.evaluate(fitCheck, { noScroll: true })).out.some(m => m.indexOf('words spill down') >= 0 && m.indexOf('tapnum') >= 0)) caught++; else fails.push('CONTROL NOT CAUGHT: a number button too short for its digits');

@@ -31,24 +31,23 @@
     coverT: 'Cover the signs. Times the numbers.',
     coverD: 'Cover the signs. Divide the numbers.',
     noSign: 'A number with no sign is a plus number.',
-    brackets: 'Brackets hold a number and its sign.',
-    bothMinus: 'Both numbers are minus.',
     zero: 'Anything times 0 is 0.',
     pair: 'Pair up the minus signs. A pair makes a plus.',
     left: 'One left over makes a minus.',
     noLeft: 'No minus sign is left over. The answer is plus.',
     little: 'The little 2 means times by itself.',
-    boxDiff: 'The answer is minus, so the signs are different.',
-    boxSame: 'The answer is plus, so the signs are the same.',
-    find: 'Cover the signs. Find the number.',
+    boxLook: 'Look at the number after the equals.',          // the three box lines are the cheats card; on a sum the app names the real numbers
+    boxSame: 'If it is plus, the box and the other number have the same sign.',
+    boxDiff: 'If it is minus, they have different signs.',
+    find: 'Cover the signs. Find the number in the box.',
     change: 'Change side, change sign.',
     first: 'Do the brackets first.',
-    tell: 'No × or ÷? Add or take away.',
-    putMinus: 'Put the minus on the number.',
+    tell: 'There is no × or ÷, so add or take away.',
+    tellCard: 'If a sum has no × or ÷, add or take away.',     // the cheats card: no sum is on the screen, so it is said as a rule
     noNeed: 'A plus answer needs no sign.',
     boxNoNeed: 'The box is plus, so it needs no sign.',   // in a box sum "the answer" is the number after the equals
   };
-  const tail = s => s < 0 ? SAY.putMinus : SAY.noNeed;
+  const tail = (s, n) => s < 0 ? `Put the minus in front of the ${n}.` : SAY.noNeed;
 
   /* The sum as a row of pieces. num: a number (br = it sits in brackets, plus = show its + sign). op: × ÷ + −. */
   const N = (v, o) => Object.assign({ k: 'num', v }, o);
@@ -77,8 +76,8 @@
   }
 
   /* The steps she taps through. Same and Different, Plus and Minus keep their places; word options are shuffled by the player. */
-  const TEAM_JOB = 'Are the two signs the same or different?', SIGN_JOB = 'Which sign does the answer get?', BOX_JOB = 'Which sign does the box get?';
-  const pickTeam = (same, wrong, hp, then, job) => ({ type: 'pick', look: 'team', job: job || TEAM_JOB, opts: [{ v: 'same', label: 'Same' }, { v: 'diff', label: 'Different' }],
+  const TEAM_JOB = 'Are the two signs the same or different?', SIGN_JOB = 'Which sign does the answer get?';
+  const pickTeam = (same, wrong, hp, then, job, signs) => ({ type: 'pick', look: 'team', job: job || TEAM_JOB, opts: [{ v: 'same', label: signs ? 'Same signs' : 'Same' }, { v: 'diff', label: signs ? 'Different signs' : 'Different' }],
     answer: same ? 'same' : 'diff', wrong: { [same ? 'diff' : 'same']: wrong }, hp, then });
   const pickSign = (job, s, wrong, hp, then) => ({ type: 'pick', look: 'sign', job, opts: [{ v: 'plus', label: 'Plus' }, { v: 'minus', label: 'Minus' }],
     answer: s < 0 ? 'minus' : 'plus', wrong: { [s < 0 ? 'plus' : 'minus']: wrong }, hp, then });
@@ -86,10 +85,10 @@
   const padJob = (answer, boxed) => boxed ? (answer < 0 ? 'Now type the number in the box. Start with the minus.' : 'Now type the number in the box.')
     : answer < 0 ? 'Now type the whole answer. Start with the minus.' : 'Now type the answer.';
   // A number hops over the equals: the pick that says what it becomes.
-  const CHANGE_HP = [{ say: SAY.change }, { say: 'A minus number becomes plus. A plus number becomes minus.' }];
+  const changeHp = m => [{ say: `The ${num(m)} changes side, so its sign changes too.` }, { say: 'Across the equals, a minus becomes a plus. A plus becomes a minus.' }];
   const becomes = (m, then) => ({ type: 'pick', look: 'chips', job: `The ${num(m)} changes side. What does it become?`,
     opts: [{ v: 'plus', label: '+' + Math.abs(m) }, { v: 'minus', label: M + Math.abs(m) }], answer: m < 0 ? 'plus' : 'minus',
-    wrong: { [m < 0 ? 'minus' : 'plus']: 'Look again. ' + SAY.change }, hp: CHANGE_HP, then });
+    wrong: { [m < 0 ? 'minus' : 'plus']: `Look again. The ${num(m)} changes side, so its sign changes.` }, hp: changeHp(m), then });
 
   /* Two numbers: −4 × 3, (−2) × (+6), 6 × 8, −12 ÷ 3. */
   function two(op, a, b, br) {
@@ -98,20 +97,23 @@
     const o = br ? { br: true, plus: true } : {};
     const q = base(times ? 'times' : 'divide', [N(a, o), O(op), N(b, o)], answer);
     const rule = same ? SAY.same : SAY.diff, cover = times ? SAY.coverT : SAY.coverD, nums = `${A} ${op} ${Bm}`;
-    const name = { say: br ? SAY.brackets : a < 0 && b < 0 ? SAY.bothMinus : SAY.noSign, show: `${signed(a)} and ${signed(b)}` };
-    const teamWrong = 'Look again. ' + (same && a < 0 ? SAY.bothMinus : br ? 'One number is minus. One is plus.' : SAY.noSign);
+    const nm = v => br ? signed(v) : num(v), teamJob = `Do the ${nm(a)} and the ${nm(b)} have the same sign or different signs?`;
+    const fact = br ? `(${signed(a)}) is ${word(a < 0)} ${A}. (${signed(b)}) is ${word(b < 0)} ${Bm}.` : a < 0 && b < 0 ? `The ${num(a)} and the ${num(b)} both have a minus sign.`
+      : a > 0 && b > 0 ? 'Neither number has a sign in front, so both are plus.' : `The ${a > 0 ? A : Bm} has no sign in front, so it is plus.`;
+    const name = { say: fact, show: `${signed(a)} and ${signed(b)}` };
+    const teamWrong = 'Look again. ' + fact;
     const shown = { say: rule, srow: { signs, made } };
     q.see = [
-      pickTeam(same, teamWrong, [name], { say: same ? 'The signs are the same.' : 'The signs are different.', srow: { signs } }),
+      pickTeam(same, teamWrong, [name], { say: same ? 'The signs are the same.' : 'The signs are different.', srow: { signs } }, teamJob),
       pickSign(SIGN_JOB, made, 'Look again. ' + rule, [name, { say: SAY.rule }], shown),
     ];
-    q.fin = [{ say: cover, dsum: `${nums} = ${n}`, cover: true }, { say: tail(made), full: true }];
+    q.fin = [{ say: cover, dsum: `${nums} = ${n}`, cover: true }, { say: tail(made, n), full: true }];
     q.try = [pickSign(SIGN_JOB, made, `Look again. The signs are ${same ? 'the same' : 'different'}. ${rule}`, [name, { say: SAY.rule }], shown), pad(padJob(answer))];
     q.beats = [{ say: rule, srow: { signs, made } }, { say: cover, sum: `${nums} = ${n}` }];
     q.help = [name, { say: rule, srow: { signs, made } }, { say: cover, sums: [`${nums} = ?`] }];
     const list = [[-answer, 'sign', `Right number, wrong sign. ${rule}`]];
     if (times) {
-      [a + b, A + Bm, -(A + Bm)].forEach(v => list.push([v, 'added', 'That is adding. This is a times sum.']));
+      [a + b, A + Bm, -(A + Bm)].forEach(v => list.push([v, 'added', `You added. The × means times, so work out ${A} times ${Bm}.`]));
       [A * (Bm + 1), A * (Bm - 1), (A + 1) * Bm, (A - 1) * Bm].forEach(v => v && list.push([made * v, 'tables', `The sign is right. Check ${nums} again.`]));
     } else [n + 1, n - 1].forEach(v => v && list.push([made * v, 'tables', `The sign is right. Check ${nums} again.`]));
     q.slips = slipList(answer, list);
@@ -138,20 +140,21 @@
     const q = base('three', [N(a), O(X), N(b), O(X), N(c)], answer);
     const count = k === 1 ? 'One minus sign. It has no partner.' : k === 2 ? 'Two minus signs. They make a pair.' : 'Three minus signs. One pair, one left over.';
     const after = k === 2 ? 'A pair makes a plus. No minus is left over.' : SAY.left;
+    const signWhy = k === 1 ? 'There is one minus sign, so the answer is minus.' : k === 2 ? 'The two minus signs make a pair, so the answer is plus.' : 'One minus is left over, so the answer is minus.';
     const counted = { say: k === 1 ? 'Count the minus signs. There is one.' : SAY.pair, srow: { signs: minus, pairs: true } };
     const hp = [counted, { say: 'Is one left over? One left over makes a minus.' }];
     const shown = { say: after, srow: { signs: minus, pairs: true, made } };
     q.see = [
       { type: 'tap', job: 'Tap every minus sign.', all: true, right: [0, 2, 4].filter(i => q.toks[i].v < 0), hp: [{ say: 'A minus sign sits in front of its number.' }],
         then: { say: count, srow: { signs: minus, pairs: true } } },
-      pickSign(SIGN_JOB, made, 'Look again. ' + (k === 2 ? 'A pair of minus signs makes a plus.' : SAY.left), hp, shown),
+      pickSign(SIGN_JOB, made, 'Look again. ' + signWhy, hp, shown),
     ];
-    q.fin = [{ say: SAY.coverT, dsum: `${mag[0]} × ${mag[1]} = ${p}`, cover: true }, { say: 'Then times by the last number.', dsum: `${p} × ${mag[2]} = ${n}` }, { say: tail(made), full: true }];
-    q.try = [pickSign(SIGN_JOB, made, `Look again. Count the minus signs. ${k === 2 ? 'They make a pair.' : 'One is left over.'}`, hp, shown), pad(padJob(answer))];
+    q.fin = [{ say: SAY.coverT, dsum: `${mag[0]} × ${mag[1]} = ${p}`, cover: true }, { say: `That makes ${p}. Then times it by the last number, ${mag[2]}.`, dsum: `${p} × ${mag[2]} = ${n}` }, { say: tail(made, n), full: true }];
+    q.try = [pickSign(SIGN_JOB, made, 'Look again. ' + signWhy, hp, shown), pad(padJob(answer))];
     q.beats = [
       { say: k === 1 ? 'One minus sign. One left over makes a minus.' : k === 2 ? 'Two minus signs. A pair makes a plus.' : 'Three minus signs. One left over makes a minus.', srow: { signs: minus, pairs: true, made } },
       { say: SAY.coverT, sum: `${mag[0]} × ${mag[1]} = ${p}` },
-      { say: 'Then times by the last number.', sum: `${p} × ${mag[2]} = ${n}` },
+      { say: `That makes ${p}. Then times it by the last number, ${mag[2]}.`, sum: `${p} × ${mag[2]} = ${n}` },
     ];
     q.help = [counted, { say: k === 2 ? SAY.noLeft : SAY.left, srow: { signs: minus, pairs: true, made } }, { say: SAY.coverT, sums: [`${mag[0]} × ${mag[1]} = ${p}`, `${p} × ${mag[2]} = ?`] }];
     const list = [[-answer, 'oddMinus', k === 1 ? 'One minus sign is left over. The answer is minus.' : k === 2 ? 'Two minus signs make a pair. A pair makes a plus.' : 'Three minus signs: one pair, and one left over.']];
@@ -165,7 +168,7 @@
     const q = base('square', [N(-n, { br: true }), { k: 'sq' }], n * n), mean = `${M}${n} × ${M}${n}`, signs = [-1, -1];
     const what = { type: 'pick', look: 'words', job: `What does ${q.text} mean?`, opts: [{ v: 'self', label: mean }, { v: 'two', label: `${M}${n} × 2` }], answer: 'self',
       wrong: { two: 'Look again. ' + SAY.little }, hp: [{ say: SAY.little, sums: ['5² = 5 × 5'] }], then: { say: SAY.little, dsum: mean } };
-    q.see = [what, pickSign(SIGN_JOB, 1, 'Look again. Both numbers are minus. ' + SAY.same, [{ say: SAY.bothMinus, show: `${M}${n} and ${M}${n}` }, { say: SAY.rule }], { say: SAY.same, srow: { signs, made: 1 } })];
+    q.see = [what, pickSign(SIGN_JOB, 1, `Look again. ${q.text} is ${mean}. ${SAY.same}`, [{ say: `The ${M}${n} and the ${M}${n} both have a minus sign.`, show: `${M}${n} and ${M}${n}` }, { say: SAY.rule }], { say: SAY.same, srow: { signs, made: 1 } })];
     q.fin = [{ say: SAY.coverT, dsum: `${n} × ${n} = ${n * n}`, cover: true }, { say: SAY.noNeed, full: true }];
     q.try = [what, pad('Now type the answer.')];
     q.beats = [{ say: SAY.little, sum: `${q.text} = ${mean}` }, { say: SAY.same, srow: { signs, made: 1 } }, { say: SAY.coverT, sum: `${n} × ${n} = ${n * n}` }];
@@ -181,20 +184,28 @@
     const x = times ? c / known : boxFirst ? known * c : known / c, K = Math.abs(known), Cm = Math.abs(c), n = Math.abs(x), diff = c < 0;
     const q = base('box', boxFirst ? [B(), O(op), N(known, { id: 'k' }), E(), N(c, { id: 'c' })] : [N(known, { id: 'k' }), O(op), B(), E(), N(c, { id: 'c' })], x);
     const open = boxFirst ? [0, sg(known)] : [sg(known), 0], filled = boxFirst ? [sg(x), sg(known)] : [sg(known), sg(x)], made = sg(c);
-    const why = diff ? SAY.boxDiff : SAY.boxSame, tell = `The ${K} is ${word(known < 0)}. The box is ${word(x < 0)}.`;
+    /* Every line names the real numbers with their signs, and says where the reason comes from. In a box sum nothing is ever
+       called "the answer": to her the answer is the box, so the number after the equals is named ("the 90"). */
+    const kn = num(known), cn = num(c), kw = word(known < 0), cw = word(c < 0), xw = word(x < 0);
+    const pair = boxFirst ? `the box and the ${kn}` : `the ${kn} and the box`;
+    const why = `The ${cn} is ${cw}, so ${pair} have ${diff ? 'different signs' : 'the same sign'}.`;
+    const tell = `The ${kn} is ${kw}. The signs are ${diff ? 'different' : 'the same'}, so the box is ${xw}.`;
+    const lean = `The ${kn} is ${kw}. The box has ${diff ? 'a different sign' : 'the same sign'}.`;
+    const rule = diff ? SAY.diff : SAY.same;
+    const RULES = [{ say: SAY.same, srow: { signs: [-1, -1], made: 1 } }, { say: SAY.diff, srow: { signs: [1, -1], made: -1 } }];
     const cov = v => boxFirst ? `${v} ${op} ${K} = ${Cm}` : `${K} ${op} ${v} = ${Cm}`;
     const ask = times ? (boxFirst ? `What times ${K} makes ${Cm}?` : `${K} times what makes ${Cm}?`) : boxFirst ? `What divided by ${K} makes ${Cm}?` : `${K} divided by what makes ${Cm}?`;
-    const hp = [{ say: why, srow: { signs: open, made } }, { say: `The ${K} is ${word(known < 0)}. So what is the box?` }];
+    const hp = [{ say: why, srow: { signs: open, made } }, { say: lean }];
     q.see = [
-      pickTeam(!diff, 'Look again. ' + why, [{ say: 'Look at the number after the equals.' }, { say: 'A minus answer: different signs. A plus answer: the same.' }],
-        { say: why, mark: ['c'], srow: { signs: open, made } }, `Look at the answer. ${boxFirst ? `The box and the ${num(known)}` : `The ${num(known)} and the box`}: same signs or different?`),
-      pickSign(BOX_JOB, sg(x), `Look again. The ${K} is ${word(known < 0)}. The signs are ${diff ? 'different' : 'the same'}.`, hp, { say: tell, srow: { signs: filled, made } }),
+      pickTeam(!diff, 'Look again. ' + rule, RULES, { say: why, mark: ['c'], srow: { signs: open, made } }, `The ${cn} after the equals is ${cw}. Which signs make a ${cw}?`, true),
+      pickSign(`Look at the ${kn}. Which sign does the box get?`, sg(x), 'Look again. ' + lean, hp, { say: tell, srow: { signs: filled, made } }),
     ];
-    q.fin = [{ say: SAY.find, dsum: cov('?'), cover: true }, { say: ask, dsum: cov(n) }, { say: x < 0 ? SAY.putMinus : SAY.boxNoNeed, full: true }];
-    q.try = [pickSign(BOX_JOB, sg(x), 'Look again. ' + why, hp, { say: tell, mark: ['c'], srow: { signs: filled, made } }), pad(padJob(x, true))];
-    q.beats = [{ say: why, srow: { signs: open, made } }, { say: tell, srow: { signs: filled, made } }, { say: SAY.find, sum: cov(n) }];
-    q.help = [{ say: why, srow: { signs: open, made } }, { say: `The ${K} is ${word(known < 0)}. The box must be ${word(x < 0)}.`, srow: { signs: filled, made } }, { say: SAY.find, sums: times ? [cov('?')] : [cov('?'), boxFirst ? `${Cm} ${X} ${K} = ?` : `${K} ${D} ${Cm} = ?`] }];   // "? ÷ 11 = 7" or "55 ÷ ? = 5" alone does not show her how: the sum beside it does
-    const list = [[-x, 'boxSign', 'Right number, wrong sign.']];
+    q.fin = [{ say: SAY.find, dsum: cov('?'), cover: true }, { say: ask, dsum: cov(n) }, { say: x < 0 ? `Put the minus in front of the ${n}.` : SAY.boxNoNeed, full: true }];
+    q.try = [pickSign(`Look at the ${cn}, then the ${kn}. Which sign does the box get?`, sg(x), `Look again. The ${cn} is ${cw}. ${rule}`, hp, { say: tell, mark: ['c'], srow: { signs: filled, made } }), pad(padJob(x, true))];
+    const findHow = `Cover the signs. ${ask}`;      // the cheat alone does not say HOW to find the number: the question does
+    q.beats = [{ say: why, srow: { signs: open, made } }, { say: tell, srow: { signs: filled, made } }, { say: findHow, sum: cov(n) }];
+    q.help = [{ say: why, srow: { signs: open, made } }, { say: tell, srow: { signs: filled, made } }, { say: findHow, sums: times ? [cov('?')] : [cov('?'), boxFirst ? `${Cm} ${X} ${K} = ?` : `${K} ${D} ${Cm} = ?`] }];   // "? ÷ 11 = 7" or "55 ÷ ? = 5" alone does not show her how: the sum beside it does
+    const list = [[-x, 'boxSign', `Right number, wrong sign. The box is ${xw}.`]];
     const fw = times || !boxFirst ? [K * Cm] : (Cm % K === 0 ? [Cm / K] : []).concat(K % Cm === 0 ? [K / Cm] : []);
     fw.forEach(w => [w, -w].forEach(s => list.push([s, 'notUndone', `Ask: ${low(ask)}`])));
     q.slips = slipList(x, list);
@@ -211,22 +222,27 @@
         : [B(), O('+', { id: 'j' }), N(m, form === 'g' ? { br: true, id: 'm' } : { id: 'm' }), E(), N(c, { id: 'c' })];
     const q = base('boxAdd', toks, x);
     const after = [B(), E(), N(c, { id: 'c' }), O(land > 0 ? '+' : M, { id: 'm' }), N(Mm, { id: 'm' })];
-    const restSay = same ? `Both numbers are ${word(c < 0)}. Same signs: add.` : 'Different signs: take away. Bigger wins the sign.';
-    const hop = becomes(m, { say: SAY.change, line: after, hop: 'm' });
+    const restSay = same ? `The ${num(c)} and the ${num(land)} have the same sign, so add.` : `The ${num(c)} and the ${num(land)} have different signs, so take away.`;
+    const restSlip = same ? `In ${rest}, both numbers are ${word(c < 0)}, so add.`
+      : `In ${rest}, one number is minus, so take away.`;      // a slip shows under the first sum, so it says the new sum      // a slip shows under the first sum, so it says the new sum
+    const Cc = Math.abs(c), bigN = Math.max(Cc, Mm), smallN = Math.min(Cc, Mm), bw = word(x < 0);
+    const moveSay = `${SAY.change} The ${num(m)} becomes ${signed(land)}.`;
+    const boxIs = !same && x !== 0 ? `The ${bigN} is bigger and it is ${bw}, so the box is ${num(x)}.` : same && c < 0 ? `Both numbers are minus, so the box is ${num(x)}.` : `The box is ${num(x)}.`;
+    const hop = becomes(m, { say: moveSay, line: after, hop: 'm' });
     q.see = [
-      { type: 'tap', job: 'Get the box alone. Tap the number that changes side.', right: ['m'], other: ['c'], wrong: 'Look again. Move the number on the same side as the box.',
-        hp: [{ say: 'The box must be alone.' }, { say: 'Move the number on the same side as the box.' }], then: { say: `The ${num(m)} must change side.`, mark: ['m'] } },
+      { type: 'tap', job: 'The box must be alone. Tap the number that has to change side.', right: ['m'], other: ['c'], wrong: 'Look again. Tap the number on the same side as the box.',
+        hp: [{ say: 'The box must be alone on its side of the equals.' }, { say: 'So the number beside the box has to move across.' }], then: { say: `The ${num(m)} must change side.`, mark: ['m'] } },
       hop,
     ];
-    q.fin = [{ say: restSay, dsum: `${rest} = ${num(x)}` }, { say: `The box is ${num(x)}.`, full: true }];
-    q.try = [hop, pad(`Now work out ${rest}.`)];
-    q.beats = [{ say: SAY.change, sum: `${BOX} = ${rest}` }, { say: restSay, sum: `${rest} = ${num(x)}` }];
-    q.help = [{ say: `The box must be alone. Move the ${num(m)}.`, sums: [q.text] }, { say: SAY.change, sums: [`${BOX} = ${rest}`] }, { say: 'Now it is a sum you know.', sums: [`${rest} = ?`] }];
+    q.fin = [{ say: restSay, dsum: `${rest} = ${num(x)}` }, { say: boxIs, full: true }];
+    q.try = [hop, pad(`Now work out ${rest} to find the box.`)];
+    q.beats = [{ say: moveSay, sum: `${BOX} = ${rest}` }, { say: restSay, sum: `${rest} = ${num(x)}` }];
+    q.help = [{ say: `The box must be alone. Move the ${num(m)}.`, sums: [q.text] }, { say: moveSay, sums: [`${BOX} = ${rest}`] }, { say: 'Now work out this sum.', sums: [`${rest} = ?`] }];
     const list = [[c + m, 'notFlipped', `${SAY.change} The ${num(m)} becomes ${signed(land)}.`],
-      [-x, 'sign', same ? `Right number, wrong sign. Both numbers are ${word(c < 0)}.` : 'Right number, wrong sign. Bigger wins the sign.']];
+      [-x, 'sign', same ? `Right number, wrong sign. Both numbers are ${word(c < 0)}.` : `Right number. The ${bigN} is bigger, so the sign is ${bw}.`]];
     const C = Math.abs(c);
-    if (same) [C - Mm, Mm - C].forEach(w => list.push([w, 'tookAway', restSay]));
-    else [C + Mm, -(C + Mm)].forEach(w => list.push([w, 'added', 'Different signs: take away.']));
+    if (same) [C - Mm, Mm - C].forEach(w => list.push([w, 'tookAway', restSlip]));
+    else [C + Mm, -(C + Mm)].forEach(w => list.push([w, 'added', restSlip]));
     q.slips = slipList(x, list);
     q.rest = rest;
     return q;
@@ -237,7 +253,7 @@
     const p = a * b, inner = box(form === 'd' ? 'db' : 'tb', p, c), prod = two(X, a, b, false);
     const q = base('boxBr', [{ k: 'lb' }, N(a), O(X), N(b), { k: 'rb' }, O(form === 'd' ? D : X), B(), E(), N(c, { id: 'c' })], inner.answer);
     q.try = [{ type: 'pad', job: `Do the brackets first. What is ${prod.text}?`, answer: p, slips: [{ value: -p, say: 'Look again. ' + (p > 0 ? SAY.same : SAY.diff) }],
-      other: 'Look again. Check your tables.', hp: prod.help, then: { say: `The brackets make ${num(p)}.`, line: inner.toks } }].concat(inner.try);
+      other: `Look again. Work out ${Math.abs(a)} × ${Math.abs(b)}. ${p > 0 ? SAY.same : SAY.diff}`, hp: prod.help, then: { say: `The brackets make ${num(p)}.`, line: inner.toks } }].concat(inner.try);
     q.beats = [{ say: SAY.first, sum: prod.full }, { say: inner.why, srow: { signs: inner.filled, made: sg(c) } }, inner.beats[2]];
     q.help = [{ say: SAY.first, sums: [prod.full] }, { say: inner.why, sums: [inner.text] }, inner.help[2]];
     q.slips = inner.slips;
@@ -249,9 +265,9 @@
     const r = c - a, inner = box('tb', b, r), land = -a, A = Math.abs(a), rest = `${num(c)} ${land > 0 ? '+' : M} ${A}`;
     const q = base('box2', [N(a, { id: 'm' }), O('+', { id: 'j' }), N(b, { id: 'k' }), O(X), B(), E(), N(c, { id: 'c' })], inner.answer);
     const moved = [N(b, { id: 'k' }), O(X), B(), E(), N(c, { id: 'c' }), O(land > 0 ? '+' : M, { id: 'm' }), N(A, { id: 'm' })];
-    q.try = [becomes(a, [{ say: SAY.change, line: moved, hop: 'm' }, { say: `The right side makes ${num(r)}.`, dsum: `${rest} = ${num(r)}`, line: inner.toks }])].concat(inner.try);
-    q.beats = [{ say: SAY.change, sum: spell(moved) }, { say: 'Now do the sum on the right.', sum: `${rest} = ${num(r)}` }, { say: inner.why, srow: { signs: inner.filled, made: sg(r) } }, inner.beats[2]];
-    q.help = [{ say: `${num(b)} × ${BOX} stays together. Move the ${num(a)}.`, sums: [q.text] }, { say: SAY.change, sums: [spell(moved), inner.text] }, { say: 'Now find the box. Signs first.', sums: inner.help[2].sums }];
+    q.try = [becomes(a, [{ say: `${SAY.change} The ${num(a)} becomes ${signed(land)}.`, line: moved, hop: 'm' }, { say: `The right side makes ${num(r)}.`, dsum: `${rest} = ${num(r)}`, line: inner.toks }])].concat(inner.try);
+    q.beats = [{ say: `${SAY.change} The ${num(a)} becomes ${signed(land)}.`, sum: spell(moved) }, { say: `Now work out ${rest} on the right side.`, sum: `${rest} = ${num(r)}` }, { say: inner.why, srow: { signs: inner.filled, made: sg(r) } }, inner.beats[2]];
+    q.help = [{ say: `${num(b)} × ${BOX} stays together. Move the ${num(a)}.`, sums: [q.text] }, { say: `${SAY.change} The ${num(a)} becomes ${signed(land)}.`, sums: [spell(moved), inner.text] }, { say: 'Now find the box. Work out its sign first, then its number.', sums: inner.help[2].sums }];
     q.slips = slipList(q.answer, inner.slips.map(s => [s.value, s.tag, s.say]).concat([[(c + a) / b, 'notFlipped', `${SAY.change} The ${num(a)} becomes ${signed(land)}.`]]));
     return q;
   }
@@ -376,21 +392,21 @@
 
   /* Two quick taps before every quiz: she says the cheat before she uses it. Not scored. */
   const WARM = [
-    { ask: 'Times: two minus numbers. What sign is the answer?', right: 'Plus', wrong: 'Minus', why: SAY.same },
-    { ask: 'Times: one minus number, one plus number. What sign is the answer?', right: 'Minus', wrong: 'Plus', why: SAY.diff },
-    { ask: 'What do you look at first in a times sum?', right: 'The signs', wrong: 'The numbers', why: 'Signs first, then the numbers.' },
-    { ask: 'Divide: two minus numbers. What sign is the answer?', right: 'Plus', wrong: 'Minus', why: SAY.same },
-    { ask: 'Divide: one plus number, one minus number. What sign is the answer?', right: 'Minus', wrong: 'Plus', why: SAY.diff },
+    { ask: 'You times a minus number by a minus number. What sign is the answer?', right: 'Plus', wrong: 'Minus', why: SAY.same },
+    { ask: 'You times a minus number by a plus number. What sign is the answer?', right: 'Minus', wrong: 'Plus', why: SAY.diff },
+    { ask: 'What do you look at first in a times sum?', right: 'The signs', wrong: 'The numbers', why: 'Work out the sign first, then times the numbers.' },
+    { ask: 'You divide a minus number by a minus number. What sign is the answer?', right: 'Plus', wrong: 'Minus', why: SAY.same },
+    { ask: 'You divide a plus number by a minus number. What sign is the answer?', right: 'Minus', wrong: 'Plus', why: SAY.diff },
     { ask: 'A number has no sign in front. What is it?', right: 'A plus number', wrong: 'A minus number', why: SAY.noSign },
-    { ask: 'A times sum has three minus signs. What sign is the answer?', right: 'Minus', wrong: 'Plus', why: 'A pair makes a plus. One is left over.' },
+    { ask: 'A times sum has three minus signs. What sign is the answer?', right: 'Minus', wrong: 'Plus', why: 'One pair makes a plus. One minus is left over, so the answer is minus.' },
     { ask: 'A times sum has two minus signs. What sign is the answer?', right: 'Plus', wrong: 'Minus', why: 'A pair of minus signs makes a plus.' },
     { ask: 'What does the little 2 in (−5)² mean?', right: '−5 × −5', wrong: '−5 × 2', why: SAY.little },
-    { ask: '□ × −3 = −12. The box and the −3: same signs or different?', right: 'Different', wrong: 'The same', why: SAY.boxDiff },
-    { ask: '□ × −3 = 12. The box and the −3: same signs or different?', right: 'The same', wrong: 'Different', why: SAY.boxSame },
-    { ask: 'A number changes side. What happens to its sign?', right: 'It changes', wrong: 'It stays the same', why: SAY.change },
+    { ask: '□ × −3 = −12. Is the box plus or minus?', right: 'Plus', wrong: 'Minus', why: 'The −12 is minus, so the box and the −3 have different signs. The box is plus.' },
+    { ask: '□ × −3 = 12. Is the box plus or minus?', right: 'Minus', wrong: 'Plus', why: 'The 12 is plus, so the box and the −3 have the same sign. The box is minus.' },
+    { ask: 'A number moves across the equals sign. What happens to its sign?', right: 'It changes', wrong: 'It stays the same', why: SAY.change },
     { ask: 'Which part of a sum do you do first?', right: 'The brackets', wrong: 'The last part', why: SAY.first },
     { ask: '−4 − 5 has no × or ÷. What do you do?', right: 'Add or take away', wrong: 'Times the numbers', why: SAY.tell },
-    { ask: '−3 − 6: do the two minus signs make a plus?', right: 'No', wrong: 'Yes', why: 'They do not touch. There is no × or ÷.' },
+    { ask: 'In −3 − 6, do the two minus signs make a plus?', right: 'No', wrong: 'Yes', why: 'No. The two minus signs do not touch, and there is no × or ÷.' },
   ];
   function warm(lessonId, seed) {
     const L = lesson(lessonId), r = rng(seed * 40503 + 11);

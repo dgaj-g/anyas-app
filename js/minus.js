@@ -49,9 +49,11 @@
     none: 'No signs touch. Nothing changes.',
     mm: 'Two minus signs touch. Same signs make a plus.',
     pm: 'A plus touches a minus. Different signs make a minus.',
-    same: w => `Both numbers are ${w}. Same signs: add.`,
-    diff: firstNeg => `${firstNeg ? 'One minus, one plus' : 'One plus, one minus'}. Different signs: take away.`,
-    big: (n, w) => `Bigger wins the sign. The ${n} is ${w}.`,
+    /* Step 2 names her two numbers as they stand after the signs that touch are tidied. When two minus signs made a plus,
+       the second number has changed sign, so the line says "Now" (and a slip, which shows under the first sum, says the new sum). */
+    rest: (t1, t2, same, now) => `${now ? 'Now the' : 'The'} ${t1} and the ${t2} have ${same ? 'the same sign, so add' : 'different signs, so take away'}.`,
+    restSlip: (tidy, same) => `The sum becomes ${tidy}. ` + (same ? 'Both numbers are plus, so add.' : 'One number is minus, so take away.'),
+    big: (n, w, now) => `Bigger wins the sign. The ${n} is bigger and it is ${w}${now ? ' now' : ''}.`,
     cover: 'Cover the signs to see which is bigger.',                    // what "bigger" means: 9 beats 7 whatever signs they wear
     coverAsk: (a, b) => `Cover the signs. Which is bigger: ${a} or ${b}?`,
   };
@@ -71,11 +73,13 @@
     if (neg1) tidyToks.push({ k: 'sign', v: M, role: 'lead' });
     tidyToks.push({ k: 'num', v: a, role: 'a' }, { k: 'sign', v: neg2 ? M : '+', role: 'op', made: own }, { k: 'num', v: b, role: 'b' });
     const same = neg1 === neg2, big = Math.max(a, b), small = Math.min(a, b), bigNeg = a > b ? neg1 : neg2;
+    const now = !!touch && touch.makes === '+', flip = now && big === b;      // two minus signs made a plus: the second number is plus now
+    const restSay = SAY.rest(`${neg1 ? M : ''}${a}`, `${neg2 ? M : ''}${b}`, same, now);
 
     const beats = [
       { say: touch ? (touch.makes === '+' ? SAY.mm : SAY.pm) : SAY.none, sum: tidy },
-      { say: same ? SAY.same(word(neg1)) : SAY.diff(neg1), sum: same ? `${a} + ${b} = ${a + b}` : `${big} ${M} ${small} = ${big - small}` },
-      { say: SAY.big(big, word(bigNeg)), sum: `${text} = ${num(answer)}` },
+      { say: restSay, sum: same ? `${a} + ${b} = ${a + b}` : `${big} ${M} ${small} = ${big - small}` },
+      { say: SAY.big(big, word(bigNeg), flip), sum: `${text} = ${num(answer)}` },
     ];
     // Stuck? Show me: the same three steps, every sum set out with her numbers, the last sum left for her.
     const help = [
@@ -86,16 +90,17 @@
     // Lesson 1 only asks what the touching signs make. Its help points at the signs; the last step is still hers.
     const between = !touch && neg1 ? a : null;
     const helpTidy = touch
-      ? [{ say: 'These two signs sit side by side. They touch.', mark: 'pair' }, { say: 'Same signs make a plus. Different signs make a minus.' }]
+      ? [{ say: 'These two signs sit side by side. They touch.', mark: 'pair' }, { say: touch.makes === '+' ? 'Both signs are minus. Same signs make a plus.' : 'One sign is plus and one is minus. Different signs make a minus.' }]
       : between ? [{ say: `The ${a} sits between these two signs.`, mark: 'apart' }, { say: 'Signs only change when they touch.' }]
         : [{ say: 'There is only one sign here.', mark: 'one' }, { say: 'Signs only change when two of them touch.' }];
 
     const list = [];
     if (touch) list.push([v1 - v2, 'notTidied', (touch.makes === '+' ? 'Two minus signs touch. Same signs make a plus' : 'A plus touches a minus. Different signs make a minus') + `: ${tidy}.`]);
     if (kind === 'neg-minus') list.push([a + b, 'twoMinus', `Those minus signs do not touch. The ${a} sits between them.`]);
-    list.push([-answer, 'sign', `Right number, wrong sign. Bigger wins the sign: the ${big} is ${word(bigNeg)}.`]);
-    if (same) [a - b, b - a].forEach(v => list.push([v, 'tookAway', SAY.same(word(neg1))]));
-    else [a + b, -(a + b)].forEach(v => list.push([v, 'added', SAY.diff(neg1)]));
+    list.push([-answer, 'sign', now ? `Wrong sign. The sum becomes ${tidy}. The bigger number is ${word(bigNeg)}.` : `Right number, wrong sign. The ${big} is bigger and it is ${word(bigNeg)}.`]);
+    const restSlip = now ? SAY.restSlip(tidy, same) : restSay;
+    if (same) [a - b, b - a].forEach(v => list.push([v, 'tookAway', restSlip]));
+    else [a + b, -(a + b)].forEach(v => list.push([v, 'added', restSlip]));
     const slips = [], seen = {};
     list.forEach(([value, tag, say]) => { if (value === answer || seen[value]) return; seen[value] = 1; slips.push({ value, tag, say }); });
 
@@ -128,7 +133,7 @@
       : { right: false, slip: 'oneSign', say: 'There is only one sign here. Nothing touches it.' };
     if (given === 'none') return { right: false, slip: 'missedTouch', say: 'Look again. Two signs sit side by side.' };
     return want === 'plus' ? { right: false, slip: 'twins', say: 'Both signs are minus. Same signs make a plus.' }
-      : { right: false, slip: 'oddPair', say: 'One plus, one minus. Different signs make a minus.' };
+      : { right: false, slip: 'oddPair', say: 'One sign is plus and one is minus. Different signs make a minus.' };
   }
 
   /* Lesson ids start with m so the score sheet keeps them apart from the angle lessons. `sum` is the line under the title. */
@@ -170,7 +175,7 @@
     { ask: 'A plus touches a minus. What do they make?', right: 'A minus', wrong: 'A plus', why: 'Different signs make a minus.' },
     { ask: 'Both numbers have the same sign. What do you do?', right: 'Add', wrong: 'Take away', why: 'Same signs: add.' },
     { ask: 'The two numbers have different signs. What do you do?', right: 'Take away', wrong: 'Add', why: 'Different signs: take away.' },
-    { ask: 'Cover the signs. Whose sign does the answer get?', right: 'The bigger number’s', wrong: 'The first number’s', why: 'Bigger wins the sign.' },
+    { ask: 'Cover the signs. Which number gives the answer its sign?', right: 'The bigger number', wrong: 'The first number', why: 'Bigger wins the sign.' },
     { ask: 'How do you see which number is bigger?', right: 'Cover the signs', wrong: 'Pick the first number', why: SAY.cover },
   ];
   function warm(lessonId, seed) {

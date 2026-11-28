@@ -52,7 +52,7 @@ function check(q) {
 
   // The working: three beats, every sum true.
   if (!q.beats || q.beats.length !== 3) { bad('working is not three steps'); return out; }
-  q.beats.forEach(x => { if (words(x.say) > 10) bad('working line over 10 words: ' + x.say); });
+  q.beats.forEach(x => { if (words(x.say) > 14) bad('working line over 14 words: ' + x.say); });
   if (q.beats[0].sum !== q.tidy) bad('step 1 does not show the tidy sum');
   const want0 = own ? (op === M ? /^Two minus signs touch\. Same signs make a plus\.$/ : /^A plus touches a minus\. Different signs make a minus\.$/) : /^No signs touch\. Nothing changes\.$/;
   if (!want0.test(q.beats[0].say)) bad('step 1 says the wrong thing: ' + q.beats[0].say);
@@ -66,17 +66,18 @@ function check(q) {
     if (s[2] === '+' && (x !== a || y !== b)) bad('step 2 does not add her two numbers');
     if (r !== Math.abs(truth)) bad('step 2 does not reach the size of the answer');
   }
-  const want1 = same ? new RegExp(`^Both numbers are ${word(neg1)}\\. Same signs: add\\.$`) : new RegExp(`^${neg1 ? 'One minus, one plus' : 'One plus, one minus'}\\. Different signs: take away\\.$`);
-  if (!want1.test(q.beats[1].say)) bad('step 2 says the wrong thing: ' + q.beats[1].say);
+  const now = own && !neg2, flip = now && big === b;      // two minus signs made a plus, so the second number is plus now
+  const want1 = `${now ? 'Now the' : 'The'} ${neg1 ? M : ''}${a} and the ${neg2 ? M : ''}${b} have ${same ? 'the same sign, so add' : 'different signs, so take away'}.`;
+  if (q.beats[1].say !== want1) bad('step 2 says the wrong thing: ' + q.beats[1].say);
   if (q.beats[2].sum !== `${q.text} = ${Mn.num(truth)}`) bad('step 3 does not end on the answer: ' + q.beats[2].sum);
-  if (q.beats[2].say !== `Bigger wins the sign. The ${big} is ${word(bigNeg)}.`) bad('step 3 says the wrong thing: ' + q.beats[2].say);
+  if (q.beats[2].say !== `Bigger wins the sign. The ${big} is bigger and it is ${word(bigNeg)}${flip ? ' now' : ''}.`) bad('step 3 says the wrong thing: ' + q.beats[2].say);
 
   // Stuck? Show me: the same three lines, the last sum left open, the answer never printed.
   if (!q.help || q.help.length !== 3) bad('help is not three steps');
   else {
     q.help.forEach((h, i) => {
       if (h.say !== q.beats[i].say) bad('help line differs from the working line: ' + h.say);
-      if (words(h.say) > 10) bad('help step over 10 words: ' + h.say);
+      if (words(h.say) > 14) bad('help step over 14 words: ' + h.say);
       (h.sums || []).concat(h.say).forEach(x => { if (/= −?\d/.test(x)) bad('help gives a finished sum: ' + x); });
     });
     const h0 = q.help[0].sums || [], h1 = q.help[1].sums || [], h2 = q.help[2].sums || [];
@@ -87,7 +88,7 @@ function check(q) {
   }
   if (!q.helpTidy || q.helpTidy.length !== 2) bad('lesson 1 help is not two steps');
   else {
-    q.helpTidy.forEach(h => { if (words(h.say) > 10) bad('help step over 10 words: ' + h.say); });
+    q.helpTidy.forEach(h => { if (words(h.say) > 14) bad('help step over 14 words: ' + h.say); });
     const mark = own ? 'pair' : neg1 ? 'apart' : 'one';
     if (q.helpTidy[0].mark !== mark) bad(`lesson 1 help points at "${q.helpTidy[0].mark}", should be "${mark}"`);
     if (mark === 'apart' && q.helpTidy[0].say.indexOf(`The ${a} sits between`) < 0) bad('lesson 1 help names the wrong number between the signs');
@@ -111,8 +112,9 @@ function check(q) {
   if (same) [a - b, b - a].forEach(v => { if (!/^(tookAway|notTidied)$/.test(tagAt(v))) bad('no "took away" slip at ' + v); });
   else [a + b, -(a + b)].forEach(v => { if (v !== truth && !/^(added|notTidied)$/.test(tagAt(v))) bad('no "added" slip at ' + v); });
   (q.slips || []).forEach(sl => {
-    if (sl.tag === 'sign' && sl.say.indexOf(`the ${big} is ${word(bigNeg)}`) < 0) bad('wrong-sign reason names the wrong number: ' + sl.say);
+    if (sl.tag === 'sign' && sl.say.indexOf(now ? `The sum becomes ${q.tidy}. The bigger number is ${word(bigNeg)}.` : `The ${big} is bigger and it is ${word(bigNeg)}.`) < 0) bad('wrong-sign reason names the wrong number: ' + sl.say);
     if (sl.tag === 'twoMinus' && sl.say.indexOf(`The ${a} sits between`) < 0) bad('two-minus reason names the wrong number: ' + sl.say);
+    if (/^(tookAway|added)$/.test(sl.tag) && sl.say !== (now ? `The sum becomes ${q.tidy}. ` + (same ? 'Both numbers are plus, so add.' : 'One number is minus, so take away.') : want1)) bad('add or take away reason names the wrong sum: ' + sl.say);
     if (sl.tag === 'notTidied' && sl.say.indexOf(q.tidy) < 0) bad('touching-signs reason does not show the tidy sum: ' + sl.say);
   });
 
@@ -228,9 +230,9 @@ const controls = [
   ['help that gives the answer', 'pos-minus', q => { q.help[1].sums = [q.beats[1].sum]; }],
   ['help sum with the wrong numbers', 'neg-plus-down', q => { q.help[1].sums = [`${q.small} − ${q.big} = ?`]; }],
   ['working sum that is false', 'neg-minus', q => { q.beats[1].sum = q.beats[1].sum.replace(/= \d+$/, '= 1'); }],
-  ['working line of 11 words', 'pos-minus-neg', q => { q.beats[2].say = 'Bigger wins the sign so the answer here is a plus.'; q.help[2].say = q.beats[2].say; }],
+  ['working line of 16 words', 'pos-minus-neg', q => { q.beats[2].say = 'Bigger wins the sign so the answer to this sum here has to be a plus.'; q.help[2].say = q.beats[2].say; }],
   ['adds when the signs are different', 'pos-minus', q => { q.beats[1].sum = `${q.terms[0].n} + ${q.terms[1].n} = ${q.terms[0].n + q.terms[1].n}`; }],
-  ['wrong number wins the sign', 'neg-plus-up', q => { q.beats[2].say = `Bigger wins the sign. The ${q.small} is minus.`; q.help[2].say = q.beats[2].say; }],
+  ['wrong number wins the sign', 'neg-plus-up', q => { q.beats[2].say = `Bigger wins the sign. The ${q.small} is bigger and it is minus.`; q.help[2].say = q.beats[2].say; }],
   ['slip reason of 15 words', 'neg-plus-neg', q => { q.slips[0].say = 'A plus touches a minus here and so different signs will always make a minus.'; }],
 ];
 let caught = 0;

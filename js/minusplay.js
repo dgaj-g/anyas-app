@@ -183,7 +183,7 @@
   }
 
   /* ---------- the steps, used by Try it and the quizzes ---------- */
-  const TIDY_JOB = 'Do two signs touch? Pick what they make.', TEAM_JOB = 'Are the two signs the same or different?';
+  const TIDY_JOB = 'Do two signs touch? Pick what they make.', TEAM_JOB = q => `Do the ${M.num(q.terms[0].neg ? -q.terms[0].n : q.terms[0].n)} and the ${M.num(q.terms[1].neg ? -q.terms[1].n : q.terms[1].n)} have the same sign or different signs?`;
   function tidyStep(R, ui, q, o) {
     ui.job.textContent = TIDY_JOB;
     choose(R, ui, { html: TIDY_OPTS, answer: q.tidyAnswer, once: o.once, wrong: v => M.judgeTidy(q, v), help: q.helpTidy, onHelp: () => mark(ui, q.helpTidy[0].mark),
@@ -193,7 +193,7 @@
     q.terms[0].neg ? `So this is ${M.num(q.terms[0].neg ? -q.terms[0].n : q.terms[0].n)} and ${q.terms[1].neg ? MN : '+'}${q.terms[1].n}.` : 'No sign in front means plus.'];
   const teamWrong = q => ({ slip: 'team', say: q.same ? `Look again. Both numbers are ${word(q.terms[0].neg)}.` : `Look again. The ${q.terms[0].n} is ${word(q.terms[0].neg)}. The ${q.terms[1].n} is ${word(q.terms[1].neg)}.` });
   function teamStep(R, ui, q, o) {
-    ui.job.textContent = TEAM_JOB; chips(ui);
+    ui.job.textContent = TEAM_JOB(q); chips(ui);
     choose(R, ui, { html: TEAM_OPTS, answer: q.same ? 'same' : 'diff', wrong: () => teamWrong(q), help: teamHelp(q), onHelp: () => mark(ui, 'both'), done: o.done });
   }
   const steps = (L, list) => L.id === 'm2' ? list.slice(1) : list;        // lesson 2 has no signs that touch, so its working starts at the second cheat
@@ -209,7 +209,7 @@
     nextBtn(R, ui, onNext);
   }
   const tidyTail = q => q.touch ? `It becomes ${q.tidy}.` : 'Nothing changes.';
-  const tidyWhy = q => q.touch ? q.beats[0].say : q.between ? `The ${q.between} sits between the two signs.` : 'There is only one sign here.';
+  const tidyWhy = q => q.touch ? q.beats[0].say : q.between ? `The ${q.between} sits between the two signs, so they do not touch.` : 'There is only one sign here, so no signs touch.';
   function tidyVerdict(R, ui, q, r, label, onNext) {
     ui.ctl.onclick = null;
     ui.ctl.innerHTML = `<p class="verdict ${r.right ? 'good' : 'bad'}">${r.right ? 'Yes! ' : 'Not this time. '}${esc(tidyTail(q))}</p><p class="sub">${esc(r.right ? tidyWhy(q) : r.say)}</p>
@@ -277,7 +277,7 @@
   function seeSum(host, L, ctx) {            // lesson 2: same or different, watch the dots, then whose sign
     const R = runner(), qs = M.set(L.id, 'see', newSeed()), n = qs.length, marks = []; let i = 0;
     const show = () => {
-      const q = qs[i], ui = frame(host, q, TEAM_JOB, `${i + 1} of ${n}`, dots(marks, i, n));
+      const q = qs[i], ui = frame(host, q, TEAM_JOB(q), `${i + 1} of ${n}`, dots(marks, i, n));
       hook(L, 'see', 'team', q, i, n); showDots(ui, q);
       teamStep(R, ui, q, { done: () => {
         settleDots(ui, q); say(ui, q.beats[1].say); FX.chime('right');
@@ -312,7 +312,7 @@
       if (L.mode === 'tidy') { hook(L, 'try', 'tidy', q, i, n); return tidyStep(R, ui, q, { done: r => { got(); tidyVerdict(R, ui, q, r, label, onNext); } }); }
       const pad = () => {
         hook(L, 'try', 'pad', q, i, n);
-        ui.job.textContent = (q.same ? 'Same signs: add.' : 'Different signs: take away.') + ' Now work it out.'; showDots(ui, q);
+        ui.job.textContent = (q.same ? 'The signs are the same, so add.' : 'The signs are different, so take away.') + ' Now work it out.'; showDots(ui, q);
         padStep(R, ui, q, { goes: 3, help: steps(L, q.help), onHelp: () => helpPic(R, ui, q), done: r => { got(); feedback(R, ui, q, L, r, label, onNext); } });
       };
       const team = () => { hook(L, 'try', 'team', q, i, n); teamStep(R, ui, q, { done: () => R.later(pad, 500) }); };
