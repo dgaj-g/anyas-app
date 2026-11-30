@@ -47,7 +47,10 @@
   var BOX_ADD = { ag: 1, ah: 1, aq: 1, am: 1 };
   function isTimes(a) { return !!a && (a.topic === 'times' || /^t(\d+|mix)$/.test(String(a.lesson || ''))); }
   function isMinus(a) { return !!a && (a.topic === 'minus' || /^m(\d+|mix)$/.test(String(a.lesson || ''))); }
+  var RE_TOPICS = { bible: 'The Bible', gospels: 'The Gospels', stories: 'Bible stories' };
+  function isRE(a) { return !!a && a.subject === 're'; }
   function slipLabel(d, a) {
+    if (isRE(a)) return 'RE: ' + (d.lessonTitle || a.lessonTitle || 'a religion question');
     if (d.topic === 'minus' || (!d.topic && isMinus(a))) return MINUS_SLIPS[d.slip] || 'Something else';
     if (d.topic === 'times' || isTimes(a)) {
       if (d.slip === 'added' && BOX_ADD[d.kind]) return MINUS_SLIPS.added;
@@ -57,6 +60,7 @@
   }
   function lessonName(a) {
     var t = a.lessonTitle || ('Lesson ' + a.lesson);
+    if (isRE(a)) return 'RE, ' + (RE_TOPICS[a.topic] || 'religion') + ': ' + t;
     return isTimes(a) ? 'Times and divide: ' + t : isMinus(a) ? 'Minus numbers: ' + t : (a.lesson === 'mixed' ? 'Angles: ' + t : t);
   }
   function show(v) { return typeof v === 'number' && v < 0 ? '−' + Math.abs(v) : v; }
@@ -176,6 +180,8 @@
     if (l === 'mmix') return 150;
     if (/^t\d+$/.test(l)) return 200 + parseInt(l.slice(1), 10);
     if (l === 'tmix') return 250;
+    var re = /^([bgs])(\d+|mix)$/.exec(l);
+    if (re) return { b: 300, g: 400, s: 500 }[re[1]] + (re[2] === 'mix' ? 50 : parseInt(re[2], 10));
     var n = parseInt(l, 10); return isNaN(n) ? 999 : n;
   }
 

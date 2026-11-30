@@ -1,0 +1,262 @@
+/* RE screens. See it = cards she turns over. Try it = put in order, match, sort into boxes, missing word.
+   Quiz = pick an answer; the first tap counts, and the score is saved. window.REPlay
+   The facts and the marking live in js/re.js. Nothing on these screens is marked until she has placed everything. */
+window.REPlay = (function () {
+  const RE = window.RE, CONFIG = window.CONFIG, FX = window.FX, kit = window.Player.kit;
+  const { esc, newSeed, reshake, dots, helpHtml } = kit;
+  const STUCK = '<button class="btn soft small" id="stuck" type="button">Stuck? Show me</button>';
+  const LETTERS = 'ABCDEFGH';
+
+  function runner() { const me = kit.begin(); return { me, live: () => kit.live(me), stop: kit.stopAll }; }
+  /* for the walk gate: what is on the screen, and what the right move is */
+  const hook = (ctx, L, stage, o) => { if (CONFIG.local) window.__q = Object.assign({ subject: 're', topic: ctx.topic, lesson: L.id, stage }, o); };
+  const want = v => { if (CONFIG.local) window.__answer = v; };
+
+  function frame(host, job, label, dotHtml, left) {
+    host.className = 'sheet';
+    host.innerHTML = `<div class="qhead long"><p class="job" id="job">${esc(job)}</p><div class="count" id="count"><span>${label}</span>${dotHtml}</div></div>
+      <div class="split resplit"><div id="pic">${left}</div><div id="ctl"></div></div>`;
+    window.scrollTo(0, 0);
+    const $ = id => host.querySelector('#' + id);
+    return { ctl: $('ctl'), pic: $('pic'), job: $('job'), count: $('count') };
+  }
+  function openHelp(ui, steps) {
+    const h = ui.ctl.querySelector('#help'), s = ui.ctl.querySelector('#stuck'); if (!h || !h.hidden) return;
+    h.innerHTML = helpHtml(steps); h.hidden = false; if (s) s.hidden = true;
+  }
+  const say = (ui, text) => { const s = ui.ctl.querySelector('#say'); if (s) { s.textContent = text; s.className = 'sub bad'; } };
+  const are = n => (n === 1 ? 'is' : 'are');
+
+  /* ---------- See it: one card at a time. The front asks. She turns it over to see the answer. ---------- */
+  function see(host, L, ctx) {
+    const R = runner(), cards = L.cards, n = cards.length; let i = 0;
+    function show() {
+      const c = cards[i]; let turned = false;
+      const ui = frame(host, RE.SAY.front, `Card ${i + 1} of ${n}`, dots(Array(i).fill(true), i, n),
+        `<div class="recard" id="card" role="button" tabindex="0" aria-label="Turn the card over">
+          <div class="face cfront"><i class="qm" aria-hidden="true">?</i><span class="rq">${esc(c.q)}</span></div>
+          <div class="face cback" aria-hidden="true"><span class="repic" aria-hidden="true">${c.pic}</span><span class="ra">${esc(c.a)}</span>${c.hook ? `<span class="rhook">${esc(c.hook)}</span>` : ''}</div></div>`);
+      ui.ctl.innerHTML = `<div class="help" id="help" hidden></div><button class="btn go" id="next" type="button" hidden>Next</button>${STUCK}`;
+      const card = ui.pic.querySelector('#card'), next = ui.ctl.querySelector('#next'), stuck = ui.ctl.querySelector('#stuck'), help = ui.ctl.querySelector('#help');
+      const turn = () => {
+        if (!R.live()) return;
+        const on = card.classList.toggle('flip'); FX.chime(on ? 'place' : 'tap');
+        ui.job.textContent = on ? RE.SAY.back : RE.SAY.front;
+        card.querySelector('.cback').setAttribute('aria-hidden', on ? 'false' : 'true'); card.querySelector('.cfront').setAttribute('aria-hidden', on ? 'true' : 'false');
+        if (on && !turned) { turned = true; next.hidden = false; stuck.hidden = true; help.hidden = true; hook(ctx, L, 'see', { i, n, turned: true }); }
+      };
+      card.onclick = turn;
+      card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); turn(); } };
+      stuck.onclick = () => { if (R.live()) openHelp(ui, RE.HELP.see); };
+      next.onclick = () => { if (!R.live()) return; i++; if (i < n) show(); else end(); };
+      hook(ctx, L, 'see', { i, n, turned: false }); want('card');
+    }
+    function end() {
+      ctx.done('see');
+      const ui = frame(host, RE.SAY.seeEnd, `Card ${n} of ${n}`, dots(Array(n).fill(true), -1, n),
+        `<div class="repack" aria-hidden="true">${cards.map((c, k) => `<span style="--i:${k}">${c.pic}</span>`).join('')}</div>`);
+      ui.ctl.innerHTML = `<div class="stack"><a class="btn go" href="${ctx.base}/try">Go to Try it</a><button class="btn soft" id="again" type="button">Do this again</button></div>`;
+      hook(ctx, L, 'see', { i: n, n, done: true }); want(null);
+      FX.chime('win'); FX.at(ui.pic, 34);
+      ui.ctl.querySelector('#again').onclick = () => { if (R.live()) { i = 0; show(); } };
+    }
+    show();
+    return R.stop;
+  }
+
+  /* ---------- Try it: two or three activities. She places everything, then checks. Wrong ones come back to her. ---------- */
+  function tryIt(host, L, ctx) {
+    const R = runner(), acts = RE.trySet(L, newSeed()), m = acts.length, done = []; let a = 0;
+    const label = () => `Activity ${a + 1} of ${m}`;
+    const head = (act, left) => frame(host, act.job, label(), dots(done, a, m), left);
+    const helpFor = act => RE.HELP[act.kind].concat(act.clue);
+    const tell = (act, o) => hook(ctx, L, 'try', Object.assign({ i: a, n: m, kind: act.kind }, o));
+    const CTL = `<div class="help" id="help" hidden></div><p class="sub" id="say" aria-live="polite"></p><div class="duo">${STUCK}<button class="btn" id="check" type="button" disabled>Check</button></div>`;
+    function won(ui, act, text) {
+      ui.count.innerHTML = `<span>${label()}</span>${dots(done.concat(true), -1, m)}`;
+      ui.ctl.innerHTML = `<p class="verdict good">Yes! ${text}</p><button class="btn go" id="next" type="button">${a + 1 < m ? 'Next one' : 'Start the quiz'}</button>`;
+      tell(act, { done: true }); want(null);
+      FX.chime('right'); FX.at(ui.pic, 26);
+      ui.ctl.querySelector('#next').onclick = () => {
+        if (!R.live()) return;
+        done.push(true); a++;
+        if (a < m) play(); else { ctx.done('try'); location.hash = ctx.base + '/quiz'; }
+      };
+    }
+
+    /* Put in order: each tap gives the next free number. A tap on a numbered one takes its number away. */
+    function order(act) {
+      const n = act.items.length, pos = Array(n).fill(null), lock = Array(n).fill(false); let fails = 0, over = false;
+      const ui = head(act, `<ol class="retiles" id="tiles">${act.items.map(it => `<li><button class="tile" type="button" data-k="${it.k}"><i class="badge"></i><span>${esc(it.text)}</span></button></li>`).join('')}</ol>`);
+      ui.ctl.innerHTML = CTL;
+      const check = ui.ctl.querySelector('#check'), tile = k => ui.pic.querySelector(`.tile[data-k="${k}"]`);
+      const paint = () => {
+        ui.pic.querySelectorAll('.tile').forEach(b => {
+          const i = pos.indexOf(+b.dataset.k), fixed = i >= 0 && lock[i];
+          b.className = 'tile' + (i >= 0 ? ' on' : '') + (fixed ? ' yes' : ''); b.disabled = fixed; b.querySelector('.badge').textContent = i >= 0 ? i + 1 : '';
+        });
+        check.disabled = pos.indexOf(null) >= 0;
+      };
+      ui.pic.onclick = e => {
+        const b = e.target.closest('.tile'); if (!b || over || !R.live()) return;
+        const k = +b.dataset.k, i = pos.indexOf(k);
+        if (i >= 0) { if (lock[i]) return; pos[i] = null; FX.chime('tap'); } else { pos[pos.indexOf(null)] = k; FX.chime('place'); }
+        say(ui, ''); paint();
+      };
+      ui.ctl.onclick = e => {
+        const b = e.target.closest('button'); if (!b || over || !R.live()) return;
+        if (b.id === 'stuck') return openHelp(ui, helpFor(act));
+        if (b.id !== 'check' || b.disabled) return;
+        const res = RE.mark(act, pos), right = res.filter(Boolean).length;
+        if (right === n) {
+          over = true; lock.fill(true);
+          const ol = ui.pic.querySelector('#tiles'); pos.forEach(k => ol.appendChild(tile(k).parentNode));   // shown in the right order, to read back
+          paint(); return won(ui, act, 'That is the right order.');
+        }
+        fails++; FX.chime('wrong');
+        res.forEach((ok, i) => { if (ok) lock[i] = true; else { reshake(tile(pos[i])); pos[i] = null; } });
+        paint(); say(ui, right ? `${right} of ${n} ${are(right)} right. Tap the others again.` : 'None are right yet. Tap them in order again.');
+        if (fails >= 2) openHelp(ui, helpFor(act));
+      };
+      paint(); tell(act, {}); want(act.items.map((x, i) => i));
+    }
+
+    /* Match: tap one, then its partner on the other side. A tap on a joined one breaks the pair. */
+    function match(act) {
+      const n = act.left.length, join = {}, lock = {}; let sel = null, fails = 0, over = false;
+      const ui = head(act, `<div class="rematch" id="pairs">${act.left.map((l, i) => `<button class="ml" type="button" data-k="${l.k}"><i class="badge">${LETTERS[l.k]}</i><span>${esc(l.text)}</span></button>
+        <button class="mr" type="button" data-k="${act.right[i].k}"><i class="badge"></i><span>${esc(act.right[i].text)}</span></button>`).join('')}</div>`);
+      ui.ctl.innerHTML = CTL;
+      const check = ui.ctl.querySelector('#check'), box = ui.pic.querySelector('#pairs');
+      const el = (side, k) => box.querySelector(`.m${side}[data-k="${k}"]`);
+      const leftOf = rk => { for (const l in join) if (join[l] === rk) return +l; return null; };
+      const paint = () => {
+        box.querySelectorAll('.ml, .mr').forEach(b => {
+          const side = b.classList.contains('ml') ? 'l' : 'r', k = +b.dataset.k, l = side === 'l' ? (join[k] != null ? k : null) : leftOf(k), fixed = l != null && !!lock[l];
+          b.className = 'm' + side + (l != null ? ' on p' + l : '') + (fixed ? ' yes' : '') + (sel && sel.side === side && sel.k === k ? ' sel' : '');
+          b.disabled = fixed; if (side === 'r') b.querySelector('.badge').textContent = l != null ? LETTERS[l] : '';
+        });
+        check.disabled = Object.keys(join).length < n;
+      };
+      box.onclick = e => {
+        const b = e.target.closest('.ml, .mr'); if (!b || b.disabled || over || !R.live()) return;
+        const side = b.classList.contains('ml') ? 'l' : 'r', k = +b.dataset.k, l = side === 'l' ? (join[k] != null ? k : null) : leftOf(k);
+        if (l != null) { delete join[l]; sel = null; FX.chime('tap'); }
+        else if (sel && sel.side !== side) { join[side === 'l' ? k : sel.k] = side === 'l' ? sel.k : k; sel = null; FX.chime('place'); }
+        else { sel = sel && sel.side === side && sel.k === k ? null : { side, k }; FX.chime('tap'); }
+        say(ui, ''); paint();
+      };
+      ui.ctl.onclick = e => {
+        const b = e.target.closest('button'); if (!b || over || !R.live()) return;
+        if (b.id === 'stuck') return openHelp(ui, helpFor(act));
+        if (b.id !== 'check' || b.disabled) return;
+        const res = RE.mark(act, join), right = res.filter(Boolean).length;
+        if (right === n) {
+          over = true; sel = null;
+          act.left.forEach(l => { lock[l.k] = true; box.appendChild(el('l', l.k)); box.appendChild(el('r', l.k)); });   // partners side by side, to read back
+          paint(); return won(ui, act, 'Every pair is right.');
+        }
+        fails++; sel = null; FX.chime('wrong');
+        act.left.forEach((l, i) => { if (res[i]) lock[l.k] = true; else { reshake(el('l', l.k)); reshake(el('r', join[l.k])); delete join[l.k]; } });
+        paint(); say(ui, right ? `${right} of ${n} ${are(right)} right. Join the others again.` : 'None are right yet. Join them again.');
+        if (fails >= 2) openHelp(ui, helpFor(act));
+      };
+      paint(); tell(act, {}); want('pairs');
+    }
+
+    /* Sort into boxes, and the missing word: one at a time, no marks until the last one is placed. Wrong ones come round again. */
+    function place(act) {
+      const gap = act.kind === 'gap', n = act.items.length, given = Array(n).fill(null), tried = act.items.map(() => []);
+      let queue = act.items.map((x, i) => i), qi = 0, fails = 0, open = false;
+      const textOf = (it, word) => gap ? esc(it.text).replace('___', word == null ? '<b class="blank"></b>' : `<b class="blank yes">${esc(word)}</b>`) : esc(it.text);
+      const cols = bins => 'n' + bins.length + (bins.length === 3 && bins.some(b => b.length > 10) ? ' tall' : '');
+      function show() {
+        const idx = queue[qi], it = act.items[idx];
+        const ui = head(act, `<div class="reitem" id="item"><span class="rn">${qi + 1} of ${queue.length}</span><p class="rtext">${textOf(it)}</p></div>`);
+        ui.ctl.innerHTML = `<div class="help" id="help" hidden></div>
+          <div class="rebins ${cols(it.bins)}" id="bins">${it.bins.map((b, k) => { const x = tried[idx].indexOf(k) >= 0;
+            return `<button class="btn soft opt words bin${x ? ' no' : ''}" type="button" data-b="${k}"${x ? ' disabled' : ''}>${esc(b)}</button>`; }).join('')}</div>
+          <div class="duo"><button class="btn soft small" id="undo" type="button"${qi ? '' : ' hidden'}>Go back one</button>${STUCK}</div>`;
+        if (open || fails >= 2) openHelp(ui, helpFor(act));
+        tell(act, { item: qi, items: queue.length }); want(it.right);
+        ui.ctl.onclick = e => {
+          const b = e.target.closest('button'); if (!b || !R.live()) return;
+          if (b.id === 'stuck') { open = true; return openHelp(ui, helpFor(act)); }
+          if (b.id === 'undo') { if (qi) { qi--; given[queue[qi]] = null; FX.chime('tap'); show(); } return; }
+          if (b.dataset.b == null || b.disabled) return;
+          given[idx] = +b.dataset.b; FX.chime('place'); qi++;
+          if (qi < queue.length) show(); else marks();
+        };
+      }
+      function marks() {
+        const res = RE.mark(act, given), wrong = queue.filter(i => !res[i]), right = n - wrong.length;
+        if (!wrong.length) return finish();
+        fails++; wrong.forEach(i => { tried[i].push(given[i]); given[i] = null; });   // the box she tried is crossed out when it comes round again
+        const ui = head(act, `<div class="reitem" id="item"><p class="rbig">${right} of ${n}</p><div class="retally" role="img" aria-label="${right} right, ${wrong.length} wrong">${res.map(ok => `<i class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✗'}</i>`).join('')}</div></div>`);
+        ui.ctl.innerHTML = `<p class="verdict bad">${right ? `${right} of ${n} ${are(right)} right.` : 'None are right yet.'}</p>
+          <button class="btn go" id="next" type="button">${wrong.length === 1 ? 'Try the other one again' : right ? `Try the other ${wrong.length} again` : 'Try them again'}</button>`;
+        tell(act, { marks: true, wrong: wrong.length }); want(null);
+        FX.chime('wrong'); reshake(ui.pic.querySelector('#item'));
+        ui.ctl.querySelector('#next').onclick = () => { if (!R.live()) return; queue = wrong; qi = 0; show(); };
+      }
+      function finish() {
+        const left = gap ? `<ul class="redone">${act.items.map(it => `<li>${textOf(it, it.bins[it.right])}</li>`).join('')}</ul>`
+          : `<dl class="regroups g${act.bins.length}">${act.bins.map((b, k) => `<div><dt>${esc(b)}</dt>${act.items.filter(it => it.right === k).map(it => `<dd${it.not ? ' class="not"' : ''}>${esc(it.text)}</dd>`).join('')}</div>`).join('')}</dl>`;
+        won(head(act, left), act, 'Every one is right.');
+      }
+      show();
+    }
+    function play() { const act = acts[a]; (act.kind === 'order' ? order : act.kind === 'match' ? match : place)(act); }
+    play();
+    return R.stop;
+  }
+
+  /* ---------- Quiz: one tap for each question. Then the score, which is saved. ---------- */
+  function quiz(host, L, ctx) {
+    const R = runner(), qs = RE.quizSet(ctx.topic, L, newSeed()), n = qs.length, marks = [], detail = [], review = [], startedAt = Date.now(); let i = 0;
+    function ask() {
+      const q = qs[i], t0 = Date.now(), label = `Question ${i + 1} of ${n}`; let helped = false, over = false;
+      host.className = 'sheet';
+      host.innerHTML = `<div class="qhead"><div class="count" id="count"><span>${label}</span>${dots(marks, i, n)}</div></div>
+        <div class="split resplit"><div><div class="reask" id="pic"><i class="qm" aria-hidden="true">?</i><p class="job" id="job">${esc(q.prompt)}</p></div></div>
+        <div id="ctl"><div class="stack" id="opts">${q.options.map((o, k) => `<button class="btn soft opt words" type="button" data-v="${k}">${esc(o)}</button>`).join('')}</div>
+          <div class="help" id="help" hidden></div>${STUCK}</div></div>`;
+      window.scrollTo(0, 0);
+      const ctl = host.querySelector('#ctl'), pic = host.querySelector('#pic'), ui = { ctl, pic };
+      hook(ctx, L, 'quiz', { i, n, f: q.f, from: q.lesson, text: q.prompt }); want(q.answer);
+      ctl.onclick = e => {
+        const b = e.target.closest('button'); if (!b || !R.live()) return;
+        if (b.id === 'next') { i++; return i < n ? ask() : finish(); }
+        if (over) return;
+        if (b.id === 'stuck') {                              // the help takes one wrong answer away
+          helped = true;
+          const w = [...ctl.querySelectorAll('.opt')].find(o => +o.dataset.v !== q.answer && !o.disabled);
+          if (w) { w.classList.add('no'); w.disabled = true; }
+          return openHelp(ui, RE.HELP.quiz);
+        }
+        if (b.dataset.v == null || b.disabled) return;
+        over = true;
+        const given = +b.dataset.v, right = given === q.answer; marks.push(right);
+        detail.push({ n: i + 1, kind: 're', topic: ctx.topic, lesson: q.lesson, lessonTitle: q.lessonTitle, prompt: q.prompt, given: q.options[given], correct: q.options[q.answer], right, slip: right ? '' : 're', ms: Date.now() - t0, helped });
+        if (!right) review.push(`<li class="n"><span class="m">${i + 1}</span><div>${esc(q.prompt)}<small>You said: ${esc(q.options[given])}<br>The answer: ${esc(q.options[q.answer])}</small></div></li>`);
+        ctl.querySelectorAll('.opt').forEach(o => {         // her answer and the right answer stay; the rest step aside
+          const k = +o.dataset.v; o.disabled = false; o.classList.remove('no');
+          if (k === q.answer) o.classList.add('yes'); else if (k === given) o.classList.add('no'); else o.hidden = true;
+        });
+        ctl.querySelector('#help').remove(); ctl.querySelector('#stuck').remove();
+        ctl.insertAdjacentHTML('beforeend', `<p class="verdict ${right ? 'good' : 'bad'}">${right ? 'Yes! ' : 'Not this time. '}${esc(q.why)}</p>
+          <button class="btn go" id="next" type="button">${i + 1 < n ? 'Next question' : 'See my score'}</button>`);
+        host.querySelector('#count').innerHTML = `<span>${label}</span>${dots(marks, -1, n)}`;
+        hook(ctx, L, 'quiz', { i, n, f: q.f, from: q.lesson, text: q.prompt, answered: true, right });
+        if (right) { FX.chime('right'); FX.at(pic, 26); } else { FX.settle(); FX.chime('wrong'); reshake(pic); }
+      };
+    }
+    const finish = () => kit.result(host, L, ctx, R.me, { subject: 're', topic: ctx.topic, back: ctx.back, marks, detail, startedAt, review, allRight: 'Every answer right.',
+      againLabel: 'Try a new quiz', again: () => quiz(host, L, ctx),
+      extra: stars => stars === 0 && L.stages.indexOf('try') >= 0 ? `<a class="btn soft" href="${ctx.base}/try">Go back to Try it</a>` : '' });
+    ask();
+    return R.stop;
+  }
+
+  return { see, tryIt, quiz };
+})();

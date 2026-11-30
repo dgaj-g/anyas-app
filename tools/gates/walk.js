@@ -11,18 +11,18 @@ const SIZES = (process.argv.length > 3 ? process.argv.slice(3) : ['390x844', '37
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fails = [], notes = [];
 const S = { page: null, tag: '', dir: '', n: 0, quiet: false, prose: 0 };
-const must = (ok, msg) => { if (!ok) fails.push(`[${S.tag}] ${msg}`); return ok; };
+const must = (ok, msg) => { if (!ok) { if (S.strict) throw new Error('CAUGHT ' + msg); fails.push(`[${S.tag}] ${msg}`); } return ok; };
 const server = async (p, method) => (await fetch(BASE + p, { method: method || 'GET' })).json();
 
 function fitCheck(o) {            // runs inside the page
   const out = [], vw = Math.min(innerWidth, screen.width), vh = innerHeight, de = document.documentElement, root = o.root || '#app';
-  const vis = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+  const vis = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('.face[aria-hidden="true"]'); };
   const words = t => (t.trim().match(/\S+/g) || []).length;
   const all = sel => [...document.querySelectorAll(sel.split(',').map(s => root + ' ' + s.trim()).join(','))].filter(vis);
   const wide = Math.max(de.scrollWidth, document.body.scrollWidth, ...[...document.querySelectorAll('#app *')].map(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r.right : 0; }));
   if (wide > vw + 2) out.push('the page scrolls sideways by ' + Math.round(wide - vw) + 'px');
   if (o.noScroll && de.scrollHeight > vh + 1) out.push('the page is ' + (de.scrollHeight - vh) + 'px taller than the screen');
-  all('button, a, .job, .sub, .verdict, h1, .lead, .score, .savenote').forEach(el => {
+  all('button, a, .job, .sub, .verdict, h1, .lead, .score, .savenote, .rq, .ra, .rhook, .rtext, .regroups dd, .redone li').forEach(el => {
     const r = el.getBoundingClientRect(), name = (el.id ? '#' + el.id : '.' + String(el.className).split(' ').join('.')) + ' "' + el.textContent.trim().slice(0, 26) + '"';
     if (el.scrollWidth > el.clientWidth + 1) out.push('words spill sideways: ' + name);
     // a number button in the sum holds one line of big digits: judge it by where its pieces really sit, because the browser counts the font's empty space as overflow
@@ -42,7 +42,7 @@ function fitCheck(o) {            // runs inside the page
   all('.help .sum').forEach(el => { const r = el.getBoundingClientRect(), box = el.closest('.help').getBoundingClientRect();
     if (el.scrollWidth > el.clientWidth + 1 || r.right > box.right - 3 || r.height > parseFloat(getComputedStyle(el).fontSize) * 2.6) out.push('a help sum does not fit on one line: ' + el.textContent); });
   if (all('.help').some(h => /object Object|undefined|NaN/.test(h.textContent))) out.push('the help shows broken words');
-  let prose = 0; all('.job, .sub, .lead, .hello, .soon h1, .soon p, .keycard h1, .verdict').forEach(el => { prose += words(el.textContent); });
+  let prose = 0; all('.job, .sub, .lead, .hello, .soon h1, .soon p, .keycard h1, .verdict, .rq, .ra, .rhook, .rtext').forEach(el => { prose += words(el.textContent); });
   if (!o.long && prose > 25) out.push('over 25 words of reading on one screen: ' + prose);
   return { out, prose };
 }
@@ -51,7 +51,7 @@ async function stop(name, o) {     // a place where we look: fit check + picture
   o = o || {}; await sleep(o.wait || 260);
   const r = await S.page.evaluate(fitCheck, { noScroll: !!o.noScroll, long: !!o.long, root: o.root });
   r.out.forEach(m => fails.push(`[${S.tag}] ${name}: ${m}`)); S.prose = Math.max(S.prose, o.long ? 0 : r.prose);
-  await S.page.screenshot({ path: path.join(S.dir, String(++S.n).padStart(2, '0') + '-' + name + '.png') });
+  ++S.n; if (o.shot !== false) await S.page.screenshot({ path: path.join(S.dir, String(S.n).padStart(3, '0') + '-' + name + '.png') });
 }
 async function section(name, fn) {
   try { await fn(); } catch (e) {
@@ -519,6 +519,197 @@ async function times(first) {
   });
 }
 
+/* ---------- RE: cards, activities, quiz. The lesson list is read from the content, so a new lesson is walked without a new line here. ---------- */
+const REC = require('../../js/re.js');
+const rstate = () => S.page.evaluate(() => ({ q: window.__q, a: window.__answer }));
+const rgo = async h => { await S.page.evaluate(x => { location.hash = x.split('/').slice(0, 3).join('/'); }, h); await sleep(180); await S.page.evaluate(x => { location.hash = x; }, h); await sleep(280); };
+const rsay = () => S.page.evaluate(() => { const s = document.querySelector('#say'); return s ? s.textContent.trim() : ''; });
+const rgood = () => S.page.evaluate(() => { const v = document.querySelector('.verdict'); return v ? (v.classList.contains('good') ? 'good' : 'bad') : ''; });
+const rhelp = () => S.page.evaluate(() => { const h = document.querySelector('#help'); return h && !h.hidden ? h.querySelectorAll('li').length : 0; });
+const rsub = s => `${s === 1 ? 'is' : 'are'}`;
+
+async function reSee(T, L, look) {
+  const p = S.page, name = `re-${L.id}-see`, n = L.cards.length;
+  await rgo(`#/re/${T.id}/${L.id}/see`); await p.waitForSelector('#card', { visible: true, timeout: 8000 });
+  for (let i = 0; i < n; i++) {
+    const c = L.cards[i];
+    must((await txt('#count span')) === `Card ${i + 1} of ${n}`, `${name}: the count says "${await txt('#count span')}"`);
+    must((await txt('#job')) === REC.SAY.front, `${name}: the front job line is "${await txt('#job')}"`);
+    must((await txt('.cfront .rq')) === c.q, `${name}: card ${i + 1} does not ask "${c.q}"`);
+    must(!(await p.$eval('#next', e => !e.hidden)), `${name}: Next shows before the card is turned`);
+    if (i === 0) { await tap('#stuck'); must((await rhelp()) === 2, `${name}: Stuck does not show its two steps`); if (look) await stop(`${name}-help`, { noScroll: true }); }
+    if (look && i < 2) await stop(`${name}-front-${i + 1}`, { noScroll: true });
+    await tap('#card'); await sleep(look && i < 2 ? 620 : 60);
+    must((await txt('#job')) === REC.SAY.back, `${name}: the back job line is "${await txt('#job')}"`);
+    must((await txt('.cback .ra')) === c.a, `${name}: card ${i + 1} does not answer "${c.a}"`);
+    must(await p.$eval('#next', e => !e.hidden), `${name}: Next does not show after the card is turned`);
+    await stop(`${name}-back-${i + 1}`, { noScroll: true, wait: look && i < 2 ? 260 : 30, shot: look && i < 2 });
+    if (i === 0) { await tap('#card'); await sleep(80); must((await txt('#job')) === REC.SAY.front && await p.$eval('#next', e => !e.hidden), `${name}: the card does not turn back, or Next went away`); await tap('#card'); await sleep(80); }
+    await tap('#next'); await sleep(40);
+  }
+  await p.waitForSelector(`#app a[href$="/${L.id}/try"]`, { visible: true, timeout: 5000 });
+  must((await txt('#job')) === REC.SAY.seeEnd, `${name}: the end line is "${await txt('#job')}"`);
+  must(await p.evaluate(k => Store.isDone(k), `re.${T.id}.${L.id}.see`), `${name}: See it was not ticked off`);
+  await stop(`${name}-end`, { noScroll: true, wait: 500, shot: look });
+  await tap('#again'); await sleep(120); must((await txt('#count span')) === `Card 1 of ${n}`, `${name}: "Do this again" did not start again`);
+}
+
+/* how she is asked to play one activity: 'right' = all right first time; 'wrong' = a wrong go first, then put right */
+async function reAct(name, k, q, mode, look) {
+  const p = S.page, shot = o => stop(`${name}-${k + 1}-${q.kind}${o}`, { noScroll: true, shot: look });
+  const good = async () => { await p.waitForSelector('.verdict', { visible: true, timeout: 5000 }); return (await rgood()) === 'good'; };
+  must(!!(await txt('#job')), `${name}: activity ${k + 1} has no job line`);
+  if (q.kind === 'order') {
+    const n = await p.$$eval('.tile', e => e.length);
+    must(await p.$eval('#check', e => e.disabled), `${name}: Check is open before anything is placed`);
+    await shot('');
+    if (mode === 'wrong') {
+      for (let go = 0; go < 2; go++) {
+        for (let i = n - 1; i >= 0; i--) if (!(await p.$eval(`.tile[data-k="${i}"]`, e => e.disabled))) await tap(`.tile[data-k="${i}"]`);
+        if (go === 0) { await tap(`.tile[data-k="0"]`); must(await p.$eval('#check', e => e.disabled), `${name}: a tile's number cannot be taken away again`); await tap(`.tile[data-k="0"]`); }
+        await tap('#check'); await sleep(120);
+        const r = n % 2;   // back to front, only the middle one of an odd number is in its own place
+        must(!(await p.$('.verdict')), `${name}: a wrong order was marked the wrong way (it said Yes)`);
+        must((await rsay()) === (r ? `${r} of ${n} ${rsub(r)} right. Tap the others again.` : 'None are right yet. Tap them in order again.'), `${name}: after a wrong order it says "${await rsay()}"`);
+        must((await p.$$eval('.tile.yes', e => e.length)) === r, `${name}: the right tiles were not kept`);
+        if (go === 0) await shot('-wrong');
+      }
+      must((await rhelp()) === 3, `${name}: the help did not open after two wrong goes`); await shot('-help');
+    } else { await tap('#stuck'); must((await rhelp()) === 3, `${name}: Stuck does not show three steps`); if (look) await shot('-stuck'); }
+    for (let i = 0; i < n; i++) if (!(await p.$eval(`.tile[data-k="${i}"]`, e => e.disabled))) await tap(`.tile[data-k="${i}"]`);
+    await tap('#check'); must(await good(), `${name}: the right order was marked the wrong way`);
+    must((await p.$$eval('.tile', e => e.map(x => x.dataset.k).join(''))) === [...Array(n).keys()].join(''), `${name}: the finished order is not shown in order`);
+  } else if (q.kind === 'match') {
+    const n = await p.$$eval('.ml', e => e.length);
+    await shot('');
+    if (mode === 'wrong') {
+      for (let i = 0; i < n; i++) { await tap(`.mr[data-k="${(i + 1) % n}"]`); await tap(`.ml[data-k="${i}"]`); }     // every pair one out; picked from the right-hand side first
+      await shot('-joined'); await tap('#check'); await sleep(120);
+      must(!(await p.$('.verdict')), `${name}: wrong pairs were marked the wrong way (it said Yes)`);
+      must((await rsay()) === 'None are right yet. Join them again.', `${name}: after wrong pairs it says "${await rsay()}"`);
+      await tap(`.ml[data-k="0"]`); await tap(`.mr[data-k="0"]`); for (let i = 1; i < n; i++) { await tap(`.ml[data-k="${i}"]`); await tap(`.mr[data-k="${i === n - 1 ? 1 : i + 1}"]`); }
+      await tap('#check'); await sleep(120);
+      must((await rsay()) === `1 of ${n} is right. Join the others again.`, `${name}: with one pair right it says "${await rsay()}"`);
+      must(await p.$eval(`.ml[data-k="0"]`, e => e.disabled && e.classList.contains('yes')), `${name}: the right pair was not kept`);
+      must((await rhelp()) === 3, `${name}: the help did not open after two wrong goes`); await shot('-help');
+      for (let i = 1; i < n; i++) { await tap(`.ml[data-k="${i}"]`); await tap(`.mr[data-k="${i}"]`); }
+    } else {
+      await tap(`.ml[data-k="0"]`); await tap(`.mr[data-k="0"]`); must(await p.$eval('#check', e => e.disabled), `${name}: Check is open before every pair is joined`);
+      await tap(`.mr[data-k="0"]`); must(!(await p.$('.ml.on')), `${name}: a pair cannot be broken again`);
+      for (let i = 0; i < n; i++) { await tap(`.ml[data-k="${i}"]`); await tap(`.mr[data-k="${i}"]`); }
+      if (look) await shot('-joined');
+    }
+    await tap('#check'); must(await good(), `${name}: the right pairs were marked the wrong way`);
+  } else {
+    const n = q.items; let wrongAt = mode === 'wrong' ? 0 : -1;
+    for (let i = 0; i < n; i++) {
+      const st = await rstate(), bins = await p.$$eval('.bin', e => e.length);
+      must((await txt('.rn')) === `${i + 1} of ${n}`, `${name}: the item count says "${await txt('.rn')}"`);
+      if (i === 0) { must(!(await p.$eval('#undo', e => !e.hidden)), `${name}: "Go back one" shows on the first one`); await shot(''); }
+      if (i === 1 && mode !== 'wrong') { await tap('#stuck'); must((await rhelp()) === 3, `${name}: Stuck does not show three steps`); await shot('-stuck'); }
+      if (i === 1) { await tap('#undo'); await sleep(60); must((await txt('.rn')) === `1 of ${n}`, `${name}: "Go back one" did not go back`); const s0 = await rstate(); await tap(`.bin[data-b="${wrongAt === 0 ? (s0.a + 1) % bins : s0.a}"]`); await sleep(40); }
+      const now = await rstate(); await tap(`.bin[data-b="${i === wrongAt ? (now.a + 1) % bins : now.a}"]`); await sleep(30);
+    }
+    if (mode === 'wrong') {
+      await p.waitForSelector('.verdict', { visible: true, timeout: 5000 });
+      must((await rgood()) === 'bad', `${name}: a wrong box was marked the wrong way (it said Yes)`);
+      must((await txt('.verdict')) === `${n - 1} of ${n} are right.`, `${name}: the tally says "${await txt('.verdict')}"`);
+      must((await txt('#next')) === 'Try the other one again', `${name}: the button says "${await txt('#next')}"`);
+      await shot('-tally'); await tap('#next'); await sleep(80);
+      must((await txt('.rn')) === '1 of 1' && (await p.$$eval('.bin.no[disabled]', e => e.length)) === 1, `${name}: the wrong one did not come back with her box crossed out`);
+      await shot('-again'); const st = await rstate(); await tap(`.bin[data-b="${st.a}"]`);
+    }
+    must(await good(), `${name}: the right boxes were marked the wrong way`);
+  }
+  must(/^Yes! /.test(await txt('.verdict')), `${name}: the verdict says "${await txt('.verdict')}"`);
+  await shot('-done');
+}
+async function reTry(T, L, mode, look) {
+  const p = S.page, name = `re-${L.id}-try`, m = L.tries.length;
+  await rgo(`#/re/${T.id}/${L.id}/try`); await p.waitForFunction(() => window.__q && window.__q.stage === 'try', { timeout: 8000 });
+  for (let k = 0; k < m; k++) {
+    const { q } = await rstate();
+    must(q.i === k && q.n === m && (await txt('#count span')) === `Activity ${k + 1} of ${m}`, `${name}: the count says "${await txt('#count span')}"`);
+    await reAct(name, k, q, mode, look);
+    must((await txt('#next')) === (k + 1 < m ? 'Next one' : 'Start the quiz'), `${name}: the button says "${await txt('#next')}"`);
+    await tap('#next'); await sleep(120);
+  }
+  must(/\/quiz$/.test(await hash()), `${name}: "Start the quiz" did not open the quiz`);
+  must(await p.evaluate(k => Store.isDone(k), `re.${T.id}.${L.id}.try`), `${name}: Try it was not ticked off`);
+}
+async function reQuiz(T, L, mode, look) {
+  const p = S.page, name = `re-${L.id}-quiz`, n = REC.quizN(L), before = (await server('/__attempts')).length; let score = 0;
+  await rgo(`#/re/${T.id}/${L.id}/quiz`); await p.waitForSelector('#opts .opt', { visible: true, timeout: 8000 });
+  for (let i = 0; i < n; i++) {
+    const { q, a } = await rstate(), opts = await p.$$eval('#opts .opt', e => e.map(x => x.textContent.trim()));
+    must(q.i === i && (await txt('#count span')) === `Question ${i + 1} of ${n}`, `${name}: the count says "${await txt('#count span')}"`);
+    must(opts.length >= 3 && opts.length <= 4 && new Set(opts).size === opts.length, `${name}: question ${i + 1} has ${opts.length} answers, or two the same`);
+    if (i < 2 || opts.some(o => o.length > 34)) await stop(`${name}-q${i + 1}`, { noScroll: true, shot: look && i < 2 });
+    let pick = a;
+    if (mode === 'helped' && i === 0) {
+      await tap('#stuck'); await sleep(60);
+      const gone = await p.$$eval('#opts .opt.no[disabled]', e => e.map(x => +x.dataset.v));
+      must(gone.length === 1 && gone[0] !== a && (await rhelp()) === 2, `${name}: Stuck did not cross out one wrong answer and show two steps`);
+      await stop(`${name}-stuck`, { noScroll: true, shot: look });
+    }
+    if (mode === 'wrong' && i % 2 === 0) pick = (a + 1) % opts.length;
+    await tap(`#opts .opt[data-v="${pick}"]`); await p.waitForSelector('.verdict', { visible: true, timeout: 5000 });
+    const right = pick === a; if (right) score++;
+    must((await rgood()) === (right ? 'good' : 'bad'), `${name}: question ${i + 1} was marked the wrong way`);
+    must((await txt('#opts .opt.yes')) === opts[a], `${name}: question ${i + 1} does not show the right answer in green`);
+    if (!right) must((await txt('#opts .opt.no')) === opts[pick], `${name}: question ${i + 1} does not cross out her answer`);
+    must((await p.$$eval('#opts .opt', e => e.filter(x => !x.hidden).length)) === (right ? 1 : 2), `${name}: answers that were not picked are still showing`);
+    if (i < 2 || !right) await stop(`${name}-q${i + 1}-${right ? 'right' : 'wrong'}`, { noScroll: true, shot: look && i < 3 });
+    must((await txt('#next')) === (i + 1 < n ? 'Next question' : 'See my score'), `${name}: the button says "${await txt('#next')}"`);
+    await tap('#next'); await sleep(40);
+  }
+  await p.waitForSelector('.score', { visible: true, timeout: 5000 });
+  await p.waitForFunction(() => { const e = document.querySelector('#save'); return e && !/Saving/.test(e.textContent); }, { timeout: 15000 });
+  must((await txt('.score')) === `${score} out of ${n}`, `${name}: score line says "${await txt('.score')}", wanted ${score} out of ${n}`);
+  must((await txt('#save')) === 'Score saved.', `${name}: note says "${await txt('#save')}"`);
+  must(await p.$(`.result a[href="#/re/${T.id}"]`), `${name}: the score screen has no way back to the lessons`);
+  await stop(`${name}-result-${mode}`, { long: true, wait: 700, shot: look });
+  const list = await server('/__attempts'), at = list[list.length - 1];
+  must(list.length === before + 1 && at && at.subject === 're' && at.topic === T.id && at.lesson === L.id && at.lessonTitle === L.title && at.score === score && at.total === n && at.detail.length === n
+    && at.detail.every(d => d.kind === 're' && d.prompt && d.given && d.correct && (d.right ? d.given === d.correct && !d.slip : d.given !== d.correct && d.slip === 're')),
+    `${name}: the sheet did not get the attempt (${JSON.stringify(at || {}).slice(0, 160)})`);
+  if (at && mode === 'helped') must(at.detail[0].helped === true && at.detail.slice(1).every(d => d.helped === false), `${name}: "helped" was not recorded`);
+  if (mode === 'wrong') must((await p.$$('.review li')).length === n - score, `${name}: the "look at these again" list does not have ${n - score} questions`);
+  return score;
+}
+async function re(first) {
+  const p = S.page;
+  await section('re-list', async () => {
+    await p.evaluate(() => { location.hash = '#/'; }); await sleep(500); await tap('.subject[href="#/s/re"]'); await stop('re-topics', { wait: 900 });
+    must((await p.$$eval('a.card', e => e.map(x => x.getAttribute('href')).join(','))) === REC.TOPICS.map(T => '#/re/' + T.id).join(','), 'the RE page does not list its three topics');
+    for (const T of REC.TOPICS) {
+      await p.evaluate(t => { location.hash = '#/re/' + t; }, T.id); await stop('re-lessons-' + T.id, { wait: 1100 });
+      must((await p.$$eval('a.card', e => e.length)) === T.lessons.length, `RE ${T.title} does not show ${T.lessons.length} lessons`);
+      must(await p.$('#app a.back[href="#/s/re"]'), `RE ${T.title} has no way back to RE`);
+    }
+  });
+  let k = 0;
+  for (const T of REC.TOPICS) for (const L of T.lessons) {
+    const look = true, mode = L.mix ? 'right' : ['right', 'wrong'][k % 2], qmode = ['right', 'helped'][k % 2]; k++;
+    if (!L.mix) {
+      await section(`re-${L.id}-see`, () => reSee(T, L, look));
+      await section(`re-${L.id}-try`, () => reTry(T, L, mode, look));
+      if (mode === 'wrong' && first) await section(`re-${L.id}-try-right`, () => reTry(T, L, 'right', false));
+    }
+    await section(`re-${L.id}-quiz`, async () => {
+      must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `RE ${L.id}: a clean quiz did not score full marks`);
+      must((await p.evaluate(x => Store.stars(x), `re.${T.id}.${L.id}`)) === 3, `RE ${L.id}: a clean quiz did not earn 3 stars`);
+    });
+  }
+  await section('re-stars', async () => {
+    const T = REC.TOPICS[0], L = T.lessons[1], M = T.lessons[T.lessons.length - 1];
+    await reQuiz(T, L, 'wrong', true); await reQuiz(T, M, 'wrong', first);
+    for (const x of [L, M]) must((await p.evaluate(key => Store.stars(key), `re.${T.id}.${x.id}`)) === 3, `RE ${x.id}: stars were taken away by a worse quiz`);
+    await p.evaluate(t => { location.hash = '#/re/' + t; }, T.id); await stop('re-lessons-after', { wait: 1100 });
+    await p.evaluate(() => { location.hash = '#/s/re'; }); await stop('re-topics-after', { wait: 900 });
+  });
+}
+
 async function keys(browser, w, h) {
   await section('key-screen', async () => {
     const p = await open(browser, w, h, appUrl()); await p.waitForSelector('.keycard', { visible: true, timeout: 8000 }); await stop('key', {});
@@ -549,8 +740,28 @@ async function dad(browser, w, h, name) {
   });
 }
 
+async function dadRE(browser, w, h, name) {
+  await section('dad-re-' + name, async () => {
+    const T = REC.TOPICS[0], L = T.lessons[1], M = T.lessons[T.lessons.length - 1], n = REC.quizN(L), got = n - Math.ceil(n / 2);
+    const p = await open(browser, w, h, appUrl('#k=test-dad')); await p.waitForFunction(() => /\/admin\//.test(location.pathname), { timeout: 8000 });
+    await sleep(1500); const body = await p.evaluate(() => document.body.textContent);
+    [`RE, ${T.title}: ${T.lessons[0].title}`, `RE, ${T.title}: ${L.title}`, `RE, ${T.title}: ${M.title}`, `RE, ${REC.TOPICS[1].title}: ${REC.TOPICS[1].lessons[0].title}`,
+      `RE, ${REC.TOPICS[2].title}: ${REC.TOPICS[2].lessons[0].title}`, `RE: ${L.title}`].forEach(t => must(body.indexOf(t) >= 0, `Dad's page does not say "${t}"`));
+    must(!/RE, religion|undefined|\[object/.test(body), `Dad's page shows a broken RE name`);
+    await p.evaluate((t, sc) => { const b = [...document.querySelectorAll('.row-btn')].find(x => x.textContent.indexOf(t) >= 0 && x.textContent.indexOf(sc) >= 0); if (b) b.click(); }, `RE, ${T.title}: ${L.title}`, `${got} / ${n}`); await sleep(300);
+    const shown = await p.evaluate(() => { const d = document.querySelector('.quiz div:not([hidden]) .qs'); return d ? d.innerText.replace(/\s+/g, ' ') : ''; });
+    must(/Anya: [A-Za-z]/.test(shown) && /Answer: [A-Za-z]/.test(shown) && shown.indexOf('RE: ' + L.title) >= 0, `Dad's page: the wrong RE quiz does not show her answers in words (${shown.slice(0, 160)})`);
+    await stop('admin-re-open-' + name, { root: 'body', long: true });
+    await p.close();
+  });
+}
+
 async function walk(browser, w, h, first) {
   S.tag = `${w}x${h}`; S.dir = path.join(OUT, S.tag); S.n = 0; S.prose = 0; S.seed = 20 + w; fs.mkdirSync(S.dir, { recursive: true });
+  if (process.env.ONLY === 're') {
+    const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
+    await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
+  }
   if (process.env.ONLY === 'times') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     await times(first); await t.close(); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
@@ -601,9 +812,9 @@ async function walk(browser, w, h, first) {
       must((await q.evaluate(() => Store.stars('maths.angles.1'))) === 3, 'a new device did not get her stars from the sheet'); await q.close(); S.page = p;
     });
   } else await section('mixed', () => quiz('mixed', 'right', true));
-  S.page = p; await minus(first); await times(first);
+  S.page = p; await minus(first); await times(first); await re(first);
   await p.close();
-  if (first || w > 1000) await dad(browser, w, h, S.tag);
+  if (first || w > 1000) { await dad(browser, w, h, S.tag); await dadRE(browser, w, h, S.tag); }
   notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`);
 }
 
@@ -658,14 +869,40 @@ async function controls(browser) {   // the checker must catch planted faults, o
     break;
   }
   if (thit) caught++; else fails.push('CONTROL NOT CAUGHT: a wrong times answer marked right');
-  await p.close(); notes.push(`controls caught: ${caught} of ${total}`);
+  // RE: a wrong order, wrong pairs and a wrong box that the app marks right; a quiz that marks against the engine; a long job line; a long card
+  const kindOf = k => { for (const T of REC.TOPICS) for (const L of T.lessons) if (!L.mix && REC.trySet(L, 7)[0].kind === k) return [T, L]; };
+  for (const k of ['order', 'match', 'sort']) {
+    const [T, L] = kindOf(k); let got = '';
+    await p.goto(`${BASE}/?fast=1&seed=7#/re/${T.id}`, { waitUntil: 'load' }); await sleep(300); await p.evaluate(() => { RE.mark = (act, given) => (act.items || act.left).map(() => true); });
+    S.strict = true; try { await reTry(T, L, 'wrong', false); } catch (e) { got = String(e.message); } S.strict = false;
+    if (/^CAUGHT .*marked the wrong way/.test(got)) caught++; else fails.push(`CONTROL NOT CAUGHT: a wrong RE ${k} marked right (${got.slice(0, 120)})`);
+  }
+  { const T = REC.TOPICS[0], L = T.lessons[0]; let got = '';
+    await p.goto(`${BASE}/?fast=1&seed=7#/re/${T.id}`, { waitUntil: 'load' }); await sleep(300);
+    await p.evaluate(() => { let real; Object.defineProperty(window, '__answer', { configurable: true, get: () => typeof real === 'number' ? (real + 1) % 3 : real, set: v => { real = v; } }); });
+    S.strict = true; try { await reQuiz(T, L, 'right', false); } catch (e) { got = String(e.message); } S.strict = false;
+    if (/^CAUGHT .*was marked the wrong way/.test(got)) caught++; else fails.push(`CONTROL NOT CAUGHT: an RE quiz that marks against its own answer (${got.slice(0, 120)})`);
+    await p.goto(`${BASE}/?fast=1&seed=7#/re/${T.id}`, { waitUntil: 'load' }); await sleep(300); await p.evaluate(h => { location.hash = h; }, `#/re/${T.id}/${L.id}/try`); await p.waitForSelector('#check', { visible: true, timeout: 8000 });
+    await p.evaluate(() => { document.querySelector('#job').textContent = 'Tap every one of these four things in the order that they were first used, oldest first.'; });
+    if ((await p.evaluate(fitCheck, { noScroll: true })).out.some(m => m.indexOf('job line over 14 words') >= 0)) caught++; else fails.push('CONTROL NOT CAUGHT: a long job line on an RE screen');
+    await p.evaluate(h => { location.hash = h; }, `#/re/${T.id}/${L.id}/see`); await p.waitForSelector('#card', { visible: true, timeout: 8000 });
+    await p.evaluate(() => { document.querySelector('.cfront .rq').textContent = 'What were the very first Bible stories written on, a long time ago, before there was any paper or any books at all, and who do you think wrote them down?'; });
+    if ((await p.evaluate(fitCheck, { noScroll: true })).out.some(m => m.indexOf('over 25 words') >= 0)) caught++; else fails.push('CONTROL NOT CAUGHT: a card with too much to read');
+    const seen = (await p.evaluate(fitCheck, { noScroll: true })).prose;
+    await p.evaluate(() => { document.querySelector('.cback .ra').textContent = 'word '.repeat(60); });
+    const hid = (await p.evaluate(fitCheck, { noScroll: true })).prose; await p.evaluate(() => { document.querySelector('#card').click(); }); await sleep(700);
+    const turned = (await p.evaluate(fitCheck, { noScroll: true })).prose;
+    if (seen > 25 && hid === seen && turned >= 60) caught++; else fails.push(`CONTROL NOT CAUGHT: only the side of the card she can see is counted (${seen}, ${hid}, ${turned})`);
+  }
+  await p.close(); await server('/__reset', 'POST'); notes.push(`controls caught: ${caught} of ${total + 7}`);
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); await server('/__reset', 'POST');
   const browser = await puppeteer.launch({ headless: 'shell' });
   try {
-    if (!process.env.ONLY) await controls(browser);
+    if (!process.env.ONLY || process.env.ONLY === 'controls') await controls(browser);
+    if (process.env.ONLY === 'controls') SIZES.length = 0;
     for (let i = 0; i < SIZES.length; i++) await walk(browser, SIZES[i][0], SIZES[i][1], i === 0);
   } finally { await browser.close(); }
   const uniq = [...new Set(fails)], text = [`WALK ${uniq.length ? 'FAILED' : 'PASSED'}: ${uniq.length} faults`, ...uniq, '', ...notes].join('\n');

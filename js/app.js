@@ -4,8 +4,8 @@
   const SUBJECTS = [['maths', 'Maths', '📐'], ['english', 'English', '📖'], ['science', 'Science', '🔬'], ['geography', 'Geography', '🌍'], ['history', 'History', '🏰'],
     ['french', 'French', '🥐'], ['he', 'HE', '🧁'], ['re', 'RE', '🕊️'], ['irish', 'Irish', '☘️'], ['spanish', 'Spanish', '🌞']];
   const STAGES = { see: 'See it', try: 'Try it', quiz: 'Quiz' };
-  /* A topic is a list of lessons, the stages each lesson has, and the screens that play them. Scores are kept under maths.<topic>.<lesson>. */
-  const TOPICS = {
+  /* A topic is a list of lessons, the stages each lesson has, and the screens that play them. Scores are kept under <subject>.<topic>.<lesson>. */
+  const MATHS = {
     angles: { title: 'Angles', icon: '📐', blurb: '5 lessons and a mixed quiz', lessons: Q.LESSONS, find: Q.lesson,
       stages: l => l.tryKinds.length ? ['see', 'try', 'quiz'] : ['quiz'], num: l => l.id === 'mixed' ? '★' : l.id === 'plan' ? '±' : l.id,
       run: (stage, host, L, ctx) => stage === 'see' ? Lessons.see(host, L, ctx) : stage === 'try' ? Player.tryIt(host, L, ctx) : L.plan ? Player.plan(host, L, ctx) : Player.quiz(host, L, ctx) },
@@ -15,8 +15,14 @@
     times: { title: 'Times and divide', icon: '<b class="minusico">×</b>', blurb: '5 lessons and a mixed quiz', lessons: Times.LESSONS, find: Times.lesson, stages: l => l.stages, num: l => l.num,
       run: (stage, host, L, ctx) => TimesPlay[stage === 'try' ? 'tryIt' : stage](host, L, ctx),
       extra: '<a class="btn soft cheatlink" href="#/maths/times/cheats">See the cheats</a>' } };
-  const topic = id => Object.prototype.hasOwnProperty.call(TOPICS, id) ? TOPICS[id] : null;
-  const base = tid => '#/maths/' + tid, key = tid => 'maths.' + tid + '.';
+  const RELIGION = {};
+  RE.TOPICS.forEach(T => { RELIGION[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => RE.lesson(T.id, id), stages: l => l.stages, num: l => l.num,
+    run: (stage, host, L, ctx) => REPlay[stage === 'try' ? 'tryIt' : stage](host, L, ctx) }; });
+  const BOOK = { maths: MATHS, re: RELIGION };
+  const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  const topic = (sid, tid) => has(BOOK, sid) && has(BOOK[sid], tid) ? BOOK[sid][tid] : null;
+  const subjectName = sid => SUBJECTS.find(x => x[0] === sid)[1];
+  const base = (sid, tid) => '#/' + sid + '/' + tid, key = (sid, tid) => sid + '.' + tid + '.';
   let stop = null, started = false;
 
   /* Numbers on a picture stay readable when the picture is small (a short phone with the help open). */
@@ -42,18 +48,18 @@
 
   function subject(id) {
     const s = SUBJECTS.find(x => x[0] === id); if (!s) return home();
-    if (id !== 'maths') return show(`<section class="screen"><div class="bar"><a class="back" href="#/">Subjects</a></div>
+    if (!has(BOOK, id)) return show(`<section class="screen"><div class="bar"><a class="back" href="#/">Subjects</a></div>
       <div class="soon"><div class="big" aria-hidden="true">${s[2]}</div><h1>${s[1]} is on its way.</h1><p>Dad is getting it ready for you.</p><a class="btn" href="#/">Back to subjects</a></div></section>`);
-    const cards = Object.keys(TOPICS).map((tid, i) => {
-      const T = TOPICS[tid], got = T.lessons.reduce((a, l) => a + Store.stars(key(tid) + l.id), 0), all = T.lessons.length * 3;
-      return `<li class="rise" style="--i:${i}"><a class="card" href="${base(tid)}"><span class="num" aria-hidden="true">${T.icon}</span><span class="tx"><span class="t">${T.title}</span><span class="s">${T.blurb}</span></span>
+    const cards = Object.keys(BOOK[id]).map((tid, i) => {
+      const T = BOOK[id][tid], got = T.lessons.reduce((a, l) => a + Store.stars(key(id, tid) + l.id), 0), all = T.lessons.length * 3;
+      return `<li class="rise" style="--i:${i}"><a class="card" href="${base(id, tid)}"><span class="num" aria-hidden="true">${T.icon}</span><span class="tx"><span class="t">${T.title}</span><span class="s">${T.blurb}</span></span>
       <span class="stars" role="img" aria-label="${got} of ${all} stars"><b>★</b> ${got} of ${all}</span></a></li>`;
     }).join('');
-    show(`<section class="screen"><div class="bar"><a class="back" href="#/">Subjects</a></div><h1 class="title">Maths</h1><p class="lead">Pick a topic.</p><ul class="cards">${cards}</ul></section>`);
+    show(`<section class="screen"><div class="bar"><a class="back" href="#/">Subjects</a></div><h1 class="title">${s[1]}</h1><p class="lead">Pick a topic.</p><ul class="cards">${cards}</ul></section>`);
   }
 
-  function map(tid) {
-    const T = TOPICS[tid], K = key(tid), B = base(tid);
+  function map(sid, tid) {
+    const T = topic(sid, tid), K = key(sid, tid), B = base(sid, tid);
     const start = T.lessons.findIndex(l => !Store.best(K + l.id));
     const cards = T.lessons.map((l, i) => {
       const d = s => Store.isDone(K + l.id + '.' + s);
@@ -61,24 +67,24 @@
       return `<li class="rise" style="--i:${i}"><a class="card" href="${B}/${l.id}/${stage}">${i === start ? '<span class="here">Start here</span>' : ''}<span class="num" aria-hidden="true">${T.num(l)}</span>
         <span class="tx"><span class="t">${l.title}</span><span class="s">${l.sum}</span></span>${starRow(Store.stars(K + l.id))}</a></li>`;
     }).join('');
-    show(`<section class="screen"><div class="bar"><a class="back" href="#/s/maths">Maths</a><h1>${T.title}</h1><span class="pad44"></span></div><p class="lead">Pick a lesson.</p><ul class="cards two">${cards}</ul>${T.extra || ''}</section>`);
+    show(`<section class="screen"><div class="bar"><a class="back" href="#/s/${sid}">${subjectName(sid)}</a><h1>${T.title}</h1><span class="pad44"></span></div><p class="lead">Pick a lesson.</p><ul class="cards two">${cards}</ul>${T.extra || ''}</section>`);
   }
 
-  function lesson(tid, id, stage) {
-    const T = TOPICS[tid], L = T.find(id); if (!L) return map(tid);
-    const st = T.stages(L), K = key(tid) + L.id + '.', b = `${base(tid)}/${L.id}`;
+  function lesson(sid, tid, id, stage) {
+    const T = topic(sid, tid), L = T.find(id); if (!L) return map(sid, tid);
+    const st = T.stages(L), K = key(sid, tid) + L.id + '.', b = `${base(sid, tid)}/${L.id}`;
     if (st.indexOf(stage) < 0) stage = st[0];
     const strip = () => st.map((s, i) => {
       const d = Store.isDone(K + s), on = s === stage;
       return `<li><a class="stage${on ? ' on' : ''}${d ? ' done' : ''}" href="${b}/${s}"${on ? ' aria-current="step"' : ''}><i>${d ? '✓' : i + 1}</i>${STAGES[s]}</a></li>`;
     }).join('');
-    show(`<section class="screen"><div class="bar"><a class="back" href="${base(tid)}">Lessons</a><h1>${L.title}</h1><button class="mute" id="mute" type="button"></button></div>
+    show(`<section class="screen"><div class="bar"><a class="back" href="${base(sid, tid)}">Lessons</a><h1>${L.title}</h1><button class="mute" id="mute" type="button"></button></div>
       ${st.length > 1 ? `<ol class="stages${st.length === 2 ? ' two' : ''}" id="strip">${strip()}</ol>` : ''}<div class="sheet" id="stage"></div></section>`);
     const m = document.getElementById('mute');
     const paint = () => { const off = FX.mute(); m.textContent = off ? '🔕' : '🔔'; m.setAttribute('aria-label', off ? 'Sound is off. Turn it on.' : 'Sound is on. Turn it off.'); };
     m.onclick = () => { FX.mute(!FX.mute()); paint(); FX.chime('tap'); }; paint();
     const host = document.getElementById('stage');
-    const ctx = { base: b, next: b + (stage === 'see' ? '/try' : '/quiz'),
+    const ctx = { subject: sid, topic: tid, back: base(sid, tid), base: b, next: b + (stage === 'see' ? '/try' : '/quiz'),
       done(s) { Store.markDone(K + (s || stage)); const el = document.getElementById('strip'); if (el) el.innerHTML = strip(); } };
     stop = T.run(stage, host, L, ctx);
   }
@@ -103,17 +109,19 @@
   function route() {
     const p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     if (p[0] === 's') return subject(p[1]);
-    if (p[0] === 'maths' && topic(p[1])) {
-      if (p[1] === 'minus' && p[2] === 'cheats') return show(MinusPlay.cheats());
-      if (p[1] === 'times' && p[2] === 'cheats') return show(TimesPlay.cheats());
-      return p[2] ? lesson(p[1], p[2], p[3]) : map(p[1]);
+    if (topic(p[0], p[1])) {
+      if (p[0] === 'maths' && p[1] === 'minus' && p[2] === 'cheats') return show(MinusPlay.cheats());
+      if (p[0] === 'maths' && p[1] === 'times' && p[2] === 'cheats') return show(TimesPlay.cheats());
+      return p[2] ? lesson(p[0], p[1], p[2], p[3]) : map(p[0], p[1]);
     }
     home();
   }
   function start() {
     if (!started) {
       started = true; window.addEventListener('hashchange', route); Store.flush();
-      Store.pull().then(changed => { if (changed && (location.hash === '#/s/maths' || topic(location.hash.replace('#/maths/', '')))) route(); });
+      /* her stars arrive from the sheet a moment after the app opens: a subject page or a lesson list is drawn again to show them */
+      Store.pull().then(changed => { const p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+        if (changed && ((p[0] === 's' && has(BOOK, p[1])) || (p.length === 2 && topic(p[0], p[1])))) route(); });
     }
     route();
   }

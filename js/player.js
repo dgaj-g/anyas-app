@@ -108,7 +108,7 @@ window.Player = (function () {
   /* ---------- The score screen, shared by the Quiz and "Add or take away?" ---------- */
   function result(host, L, ctx, me, o) {
     const n = o.marks.length, score = o.marks.filter(Boolean).length, stars = Q.stars(score, n), end = Date.now();
-    const A = { id: Store.newId(), subject: 'maths', topic: o.topic || 'angles', lesson: L.id, lessonTitle: L.title, score, total: n, startedAt: new Date(o.startedAt).toISOString(), finishedAt: new Date(end).toISOString(),
+    const A = { id: Store.newId(), subject: o.subject || 'maths', topic: o.topic || 'angles', lesson: L.id, lessonTitle: L.title, score, total: n, startedAt: new Date(o.startedAt).toISOString(), finishedAt: new Date(end).toISOString(),
       durationSec: Math.round((end - o.startedAt) / 1000), device: Store.device(), appVersion: CONFIG.version, detail: o.detail };
     const dev = /iPad|iPhone/.test(A.device) ? A.device : 'device';
     host.className = 'sheet result';
