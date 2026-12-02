@@ -1,15 +1,22 @@
-/* RE screens. See it = cards she turns over. Try it = put in order, match, sort into boxes, missing word.
-   Quiz = pick an answer; the first tap counts, and the score is saved. window.REPlay
-   The facts and the marking live in js/re.js. Nothing on these screens is marked until she has placed everything. */
-window.REPlay = (function () {
-  const RE = window.RE, CONFIG = window.CONFIG, FX = window.FX, kit = window.Player.kit;
+/* RE and Science screens. See it = cards she turns over. Try it = put in order, match, sort into boxes, missing word.
+   Quiz = pick an answer; the first tap counts, and the score is saved. window.REPlay and window.SCIPlay
+   The facts and the marking live in js/re.js and js/sci.js (the same shape). Nothing on these screens is marked until she has placed everything. */
+(function () {
+ function makePlay(RE, SUBJECT) {
+  const CONFIG = window.CONFIG, FX = window.FX, kit = window.Player.kit;
   const { esc, newSeed, reshake, dots, helpHtml } = kit;
   const STUCK = '<button class="btn soft small" id="stuck" type="button">Stuck? Show me</button>';
   const LETTERS = 'ABCDEFGH';
+  /* A picture: 'ghs:<name>' is a hazard symbol, 'dg:<name>' a science diagram, anything else an emoji. alt is empty so a picture never says its own answer. */
+  const PIC = /^(ghs|dg):([a-z0-9-]+)$/;
+  const art = (p, cls) => { const m = PIC.exec(p || ''); return m ? `<img class="${cls}${m[1] === 'ghs' ? ' ghs' : ''}" src="img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg" alt="" draggable="false">` : esc(p || ''); };
+  const isArt = p => PIC.test(p || '');
+  /* a picture on its white plate: a hazard symbol keeps its size; a diagram's plate takes the room the screen has free */
+  const plate = p => `<span class="splate ${/^ghs:/.test(p) ? 'gh' : 'dg'}">${art(p, 'sfig')}</span>`;
 
   function runner() { const me = kit.begin(); return { me, live: () => kit.live(me), stop: kit.stopAll }; }
   /* for the walk gate: what is on the screen, and what the right move is */
-  const hook = (ctx, L, stage, o) => { if (CONFIG.local) window.__q = Object.assign({ subject: 're', topic: ctx.topic, lesson: L.id, stage }, o); };
+  const hook = (ctx, L, stage, o) => { if (CONFIG.local) window.__q = Object.assign({ subject: SUBJECT, topic: ctx.topic, lesson: L.id, stage }, o); };
   const want = v => { if (CONFIG.local) window.__answer = v; };
 
   function frame(host, job, label, dotHtml, left) {
@@ -34,8 +41,8 @@ window.REPlay = (function () {
       const c = cards[i]; let turned = false;
       const ui = frame(host, RE.SAY.front, `Card ${i + 1} of ${n}`, dots(Array(i).fill(true), i, n),
         `<div class="recard" id="card" role="button" tabindex="0" aria-label="Turn the card over">
-          <div class="face cfront"><i class="qm" aria-hidden="true">?</i><span class="rq">${esc(c.q)}</span></div>
-          <div class="face cback" aria-hidden="true"><span class="repic" aria-hidden="true">${c.pic}</span><span class="ra">${esc(c.a)}</span>${c.hook ? `<span class="rhook">${esc(c.hook)}</span>` : ''}</div></div>`);
+          <div class="face cfront">${c.qpic ? plate(c.qpic) : '<i class="qm" aria-hidden="true">?</i>'}<span class="rq">${esc(c.q)}</span></div>
+          <div class="face cback" aria-hidden="true">${isArt(c.pic) ? plate(c.pic) : `<span class="repic" aria-hidden="true">${esc(c.pic || '')}</span>`}<span class="ra">${esc(c.a)}</span>${c.hook ? `<span class="rhook">${esc(c.hook)}</span>` : ''}</div></div>`);
       ui.ctl.innerHTML = `<div class="help" id="help" hidden></div><button class="btn go" id="next" type="button" hidden>Next</button>${STUCK}`;
       const card = ui.pic.querySelector('#card'), next = ui.ctl.querySelector('#next'), stuck = ui.ctl.querySelector('#stuck'), help = ui.ctl.querySelector('#help');
       const turn = () => {
@@ -54,7 +61,7 @@ window.REPlay = (function () {
     function end() {
       ctx.done('see');
       const ui = frame(host, RE.SAY.seeEnd, `Card ${n} of ${n}`, dots(Array(n).fill(true), -1, n),
-        `<div class="repack" aria-hidden="true">${cards.map((c, k) => `<span style="--i:${k}">${c.pic}</span>`).join('')}</div>`);
+        `<div class="repack" aria-hidden="true">${cards.map((c, k) => `<span style="--i:${k}">${/^dg:/.test(c.pic || '') ? esc((RE.topic && RE.topic(ctx.topic) || {}).icon || '') : art(c.pic, '')}</span>`).join('')}</div>`);
       ui.ctl.innerHTML = `<div class="stack"><a class="btn go" href="${ctx.base}/try">Go to Try it</a><button class="btn soft" id="again" type="button">Do this again</button></div>`;
       hook(ctx, L, 'see', { i: n, n, done: true }); want(null);
       FX.chime('win'); FX.at(ui.pic, 34);
@@ -87,7 +94,7 @@ window.REPlay = (function () {
     /* Put in order: each tap gives the next free number. A tap on a numbered one takes its number away. */
     function order(act) {
       const n = act.items.length, pos = Array(n).fill(null), lock = Array(n).fill(false); let fails = 0, over = false;
-      const ui = head(act, `<ol class="retiles" id="tiles">${act.items.map(it => `<li><button class="tile" type="button" data-k="${it.k}"><i class="badge"></i><span>${esc(it.text)}</span></button></li>`).join('')}</ol>`);
+      const ui = head(act, `<ol class="retiles" id="tiles">${act.items.map(it => `<li><button class="tile" type="button" data-k="${it.k}"><i class="badge"></i><span>${art(it.text, 'mpic')}</span></button></li>`).join('')}</ol>`);
       ui.ctl.innerHTML = CTL;
       const check = ui.ctl.querySelector('#check'), tile = k => ui.pic.querySelector(`.tile[data-k="${k}"]`);
       const paint = () => {
@@ -124,8 +131,8 @@ window.REPlay = (function () {
     /* Match: tap one, then its partner on the other side. A tap on a joined one breaks the pair. */
     function match(act) {
       const n = act.left.length, join = {}, lock = {}; let sel = null, fails = 0, over = false;
-      const ui = head(act, `<div class="rematch" id="pairs">${act.left.map((l, i) => `<button class="ml" type="button" data-k="${l.k}"><i class="badge">${LETTERS[l.k]}</i><span>${esc(l.text)}</span></button>
-        <button class="mr" type="button" data-k="${act.right[i].k}"><i class="badge"></i><span>${esc(act.right[i].text)}</span></button>`).join('')}</div>`);
+      const ui = head(act, `<div class="rematch" id="pairs">${act.left.map((l, i) => `<button class="ml" type="button" data-k="${l.k}"><i class="badge">${LETTERS[l.k]}</i><span>${art(l.text, 'mpic')}</span></button>
+        <button class="mr" type="button" data-k="${act.right[i].k}"><i class="badge"></i><span>${art(act.right[i].text, 'mpic')}</span></button>`).join('')}</div>`);
       ui.ctl.innerHTML = CTL;
       const check = ui.ctl.querySelector('#check'), box = ui.pic.querySelector('#pairs');
       const el = (side, k) => box.querySelector(`.m${side}[data-k="${k}"]`);
@@ -218,8 +225,8 @@ window.REPlay = (function () {
       const q = qs[i], t0 = Date.now(), label = `Question ${i + 1} of ${n}`; let helped = false, over = false;
       host.className = 'sheet';
       host.innerHTML = `<div class="qhead"><div class="count" id="count"><span>${label}</span>${dots(marks, i, n)}</div></div>
-        <div class="split resplit"><div><div class="reask" id="pic"><i class="qm" aria-hidden="true">?</i><p class="job" id="job">${esc(q.prompt)}</p></div></div>
-        <div id="ctl"><div class="stack" id="opts">${q.options.map((o, k) => `<button class="btn soft opt words" type="button" data-v="${k}">${esc(o)}</button>`).join('')}</div>
+        <div class="split resplit"><div><div class="reask${q.pic ? ' haspic' : ''}" id="pic">${q.pic ? plate(q.pic) : '<i class="qm" aria-hidden="true">?</i>'}<p class="job" id="job">${esc(q.prompt)}</p></div></div>
+        <div id="ctl"><div class="stack${q.pic && q.options.every(o => o.length <= 26) ? ' two' : ''}" id="opts">${q.options.map((o, k) => `<button class="btn soft opt words" type="button" data-v="${k}">${esc(o)}</button>`).join('')}</div>
           <div class="help" id="help" hidden></div>${STUCK}</div></div>`;
       window.scrollTo(0, 0);
       const ctl = host.querySelector('#ctl'), pic = host.querySelector('#pic'), ui = { ctl, pic };
@@ -237,7 +244,7 @@ window.REPlay = (function () {
         if (b.dataset.v == null || b.disabled) return;
         over = true;
         const given = +b.dataset.v, right = given === q.answer; marks.push(right);
-        detail.push({ n: i + 1, kind: 're', topic: ctx.topic, lesson: q.lesson, lessonTitle: q.lessonTitle, prompt: q.prompt, given: q.options[given], correct: q.options[q.answer], right, slip: right ? '' : 're', ms: Date.now() - t0, helped });
+        detail.push({ n: i + 1, kind: SUBJECT, topic: ctx.topic, lesson: q.lesson, lessonTitle: q.lessonTitle, prompt: q.prompt, given: q.options[given], correct: q.options[q.answer], right, slip: right ? '' : SUBJECT, ms: Date.now() - t0, helped });
         if (!right) review.push(`<li class="n"><span class="m">${i + 1}</span><div>${esc(q.prompt)}<small>You said: ${esc(q.options[given])}<br>The answer: ${esc(q.options[q.answer])}</small></div></li>`);
         ctl.querySelectorAll('.opt').forEach(o => {         // her answer and the right answer stay; the rest step aside
           const k = +o.dataset.v; o.disabled = false; o.classList.remove('no');
@@ -251,7 +258,7 @@ window.REPlay = (function () {
         if (right) { FX.chime('right'); FX.at(pic, 26); } else { FX.settle(); FX.chime('wrong'); reshake(pic); }
       };
     }
-    const finish = () => kit.result(host, L, ctx, R.me, { subject: 're', topic: ctx.topic, back: ctx.back, marks, detail, startedAt, review, allRight: 'Every answer right.',
+    const finish = () => kit.result(host, L, ctx, R.me, { subject: SUBJECT, topic: ctx.topic, back: ctx.back, marks, detail, startedAt, review, allRight: 'Every answer right.',
       againLabel: 'Try a new quiz', again: () => quiz(host, L, ctx),
       extra: stars => stars === 0 && L.stages.indexOf('try') >= 0 ? `<a class="btn soft" href="${ctx.base}/try">Go back to Try it</a>` : '' });
     ask();
@@ -259,4 +266,7 @@ window.REPlay = (function () {
   }
 
   return { see, tryIt, quiz };
+ }
+  window.REPlay = makePlay(window.RE, 're');
+  if (window.SCI) window.SCIPlay = makePlay(window.SCI, 'science');
 })();

@@ -14,6 +14,11 @@ const S = { page: null, tag: '', dir: '', n: 0, quiet: false, prose: 0 };
 const must = (ok, msg) => { if (!ok) { if (S.strict) throw new Error('CAUGHT ' + msg); fails.push(`[${S.tag}] ${msg}`); } return ok; };
 const server = async (p, method) => (await fetch(BASE + p, { method: method || 'GET' })).json();
 
+/* every diagram's viewBox width and height and its smallest lettering, read from the files, so the fit check can work out how big the words are on screen */
+const DG = Object.fromEntries(fs.readdirSync(path.join(__dirname, '../../img/sci')).filter(f => f.endsWith('.svg')).map(f => { const t = fs.readFileSync(path.join(__dirname, '../../img/sci', f), 'utf8');
+  const vb = /viewBox="([^"]*)"/.exec(t)[1].split(/\s+/).map(Number), fs_ = [...t.matchAll(/font-size[=:]\s*"?([0-9.]+)/g)].map(m => +m[1]);
+  return [f.slice(0, -4), [vb[2], vb[3], Math.min(...fs_)]]; }));
+
 function fitCheck(o) {            // runs inside the page
   const out = [], vw = Math.min(innerWidth, screen.width), vh = innerHeight, de = document.documentElement, root = o.root || '#app';
   const vis = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('.face[aria-hidden="true"]'); };
@@ -36,6 +41,11 @@ function fitCheck(o) {            // runs inside the page
   if (pic && o.noScroll) { const r = pic.getBoundingClientRect(); if (r.height < 148) out.push('the picture is only ' + Math.round(r.height) + 'px tall'); }
   all('.pic .dg-label').forEach(el => { const m = el.getScreenCTM(), px = parseFloat(getComputedStyle(el).fontSize) * (m ? Math.hypot(m.a, m.b) : 1);
     if (px < 11.5) out.push('a number on the picture is only ' + px.toFixed(1) + 'px tall: ' + el.textContent); });
+  if (o.dg) all('img').forEach(el => { const m = /img\/(sci|ghs)\/([a-z0-9-]+)\.svg/.exec(el.getAttribute('src') || ''); if (!m) return;
+    const r = { width: el.offsetWidth, height: el.offsetHeight };   // its size once still: a card part-way through turning over is not judged by its turning shape
+    if (m[1] === 'ghs') { if (Math.min(r.width, r.height) < 40) out.push('a hazard symbol is only ' + Math.round(Math.min(r.width, r.height)) + 'px: ' + m[2]); return; }
+    const d = o.dg[m[2]]; if (!d) { out.push('a diagram the gate does not know: ' + m[2]); return; }
+    const px = d[2] * Math.min(r.width / d[0], r.height / d[1]); if (px < 11.5) out.push('the words on the diagram ' + m[2] + ' are only ' + px.toFixed(1) + 'px tall'); });
   const job = all('.job')[0]; if (job && words(job.textContent) > 14) out.push('job line over 14 words: ' + job.textContent);
   const steps = all('.help li'); if (steps.length > 3) out.push('more than 3 help steps');
   steps.forEach(li => { const say = li.querySelector('.say') || li; if (words(say.textContent) > 14) out.push('help step over 14 words: ' + say.textContent); });
@@ -49,7 +59,7 @@ function fitCheck(o) {            // runs inside the page
 
 async function stop(name, o) {     // a place where we look: fit check + picture
   o = o || {}; await sleep(o.wait || 260);
-  const r = await S.page.evaluate(fitCheck, { noScroll: !!o.noScroll, long: !!o.long, root: o.root });
+  const r = await S.page.evaluate(fitCheck, { noScroll: !!o.noScroll, long: !!o.long, root: o.root, dg: DG });
   r.out.forEach(m => fails.push(`[${S.tag}] ${name}: ${m}`)); S.prose = Math.max(S.prose, o.long ? 0 : r.prose);
   ++S.n; if (o.shot !== false) await S.page.screenshot({ path: path.join(S.dir, String(S.n).padStart(3, '0') + '-' + name + '.png') });
 }
@@ -520,7 +530,10 @@ async function times(first) {
 }
 
 /* ---------- RE: cards, activities, quiz. The lesson list is read from the content, so a new lesson is walked without a new line here. ---------- */
-const REC = require('../../js/re.js');
+const SUBS = { re: { id: 're', C: require('../../js/re.js'), name: 'RE', pre: 're-', bad: /RE, religion|undefined|\[object/ },
+  science: { id: 'science', C: require('../../js/sci.js'), name: 'Science', pre: 'sci-', bad: /Science, science|undefined|\[object/ } };
+let SB = SUBS.re, REC = SB.C;           // the subject being walked: RE and Science share one player
+const useSub = id => { SB = SUBS[id]; REC = SB.C; };
 const rstate = () => S.page.evaluate(() => ({ q: window.__q, a: window.__answer }));
 const rgo = async h => { await S.page.evaluate(x => { location.hash = x.split('/').slice(0, 3).join('/'); }, h); await sleep(180); await S.page.evaluate(x => { location.hash = x; }, h); await sleep(280); };
 const rsay = () => S.page.evaluate(() => { const s = document.querySelector('#say'); return s ? s.textContent.trim() : ''; });
@@ -529,8 +542,8 @@ const rhelp = () => S.page.evaluate(() => { const h = document.querySelector('#h
 const rsub = s => `${s === 1 ? 'is' : 'are'}`;
 
 async function reSee(T, L, look) {
-  const p = S.page, name = `re-${L.id}-see`, n = L.cards.length;
-  await rgo(`#/re/${T.id}/${L.id}/see`); await p.waitForSelector('#card', { visible: true, timeout: 8000 });
+  const p = S.page, name = `${SB.pre}${L.id}-see`, n = L.cards.length;
+  await rgo(`#/${SB.id}/${T.id}/${L.id}/see`); await p.waitForSelector('#card', { visible: true, timeout: 8000 });
   for (let i = 0; i < n; i++) {
     const c = L.cards[i];
     must((await txt('#count span')) === `Card ${i + 1} of ${n}`, `${name}: the count says "${await txt('#count span')}"`);
@@ -549,7 +562,7 @@ async function reSee(T, L, look) {
   }
   await p.waitForSelector(`#app a[href$="/${L.id}/try"]`, { visible: true, timeout: 5000 });
   must((await txt('#job')) === REC.SAY.seeEnd, `${name}: the end line is "${await txt('#job')}"`);
-  must(await p.evaluate(k => Store.isDone(k), `re.${T.id}.${L.id}.see`), `${name}: See it was not ticked off`);
+  must(await p.evaluate(k => Store.isDone(k), `${SB.id}.${T.id}.${L.id}.see`), `${name}: See it was not ticked off`);
   await stop(`${name}-end`, { noScroll: true, wait: 500, shot: look });
   await tap('#again'); await sleep(120); must((await txt('#count span')) === `Card 1 of ${n}`, `${name}: "Do this again" did not start again`);
 }
@@ -625,8 +638,8 @@ async function reAct(name, k, q, mode, look) {
   await shot('-done');
 }
 async function reTry(T, L, mode, look) {
-  const p = S.page, name = `re-${L.id}-try`, m = L.tries.length;
-  await rgo(`#/re/${T.id}/${L.id}/try`); await p.waitForFunction(() => window.__q && window.__q.stage === 'try', { timeout: 8000 });
+  const p = S.page, name = `${SB.pre}${L.id}-try`, m = L.tries.length;
+  await rgo(`#/${SB.id}/${T.id}/${L.id}/try`); await p.waitForFunction(() => window.__q && window.__q.stage === 'try', { timeout: 8000 });
   for (let k = 0; k < m; k++) {
     const { q } = await rstate();
     must(q.i === k && q.n === m && (await txt('#count span')) === `Activity ${k + 1} of ${m}`, `${name}: the count says "${await txt('#count span')}"`);
@@ -635,11 +648,11 @@ async function reTry(T, L, mode, look) {
     await tap('#next'); await sleep(120);
   }
   must(/\/quiz$/.test(await hash()), `${name}: "Start the quiz" did not open the quiz`);
-  must(await p.evaluate(k => Store.isDone(k), `re.${T.id}.${L.id}.try`), `${name}: Try it was not ticked off`);
+  must(await p.evaluate(k => Store.isDone(k), `${SB.id}.${T.id}.${L.id}.try`), `${name}: Try it was not ticked off`);
 }
 async function reQuiz(T, L, mode, look) {
-  const p = S.page, name = `re-${L.id}-quiz`, n = REC.quizN(L), before = (await server('/__attempts')).length; let score = 0;
-  await rgo(`#/re/${T.id}/${L.id}/quiz`); await p.waitForSelector('#opts .opt', { visible: true, timeout: 8000 });
+  const p = S.page, name = `${SB.pre}${L.id}-quiz`, n = REC.quizN(L), before = (await server('/__attempts')).length; let score = 0;
+  await rgo(`#/${SB.id}/${T.id}/${L.id}/quiz`); await p.waitForSelector('#opts .opt', { visible: true, timeout: 8000 });
   for (let i = 0; i < n; i++) {
     const { q, a } = await rstate(), opts = await p.$$eval('#opts .opt', e => e.map(x => x.textContent.trim()));
     must(q.i === i && (await txt('#count span')) === `Question ${i + 1} of ${n}`, `${name}: the count says "${await txt('#count span')}"`);
@@ -667,11 +680,11 @@ async function reQuiz(T, L, mode, look) {
   await p.waitForFunction(() => { const e = document.querySelector('#save'); return e && !/Saving/.test(e.textContent); }, { timeout: 15000 });
   must((await txt('.score')) === `${score} out of ${n}`, `${name}: score line says "${await txt('.score')}", wanted ${score} out of ${n}`);
   must((await txt('#save')) === 'Score saved.', `${name}: note says "${await txt('#save')}"`);
-  must(await p.$(`.result a[href="#/re/${T.id}"]`), `${name}: the score screen has no way back to the lessons`);
+  must(await p.$(`.result a[href="#/${SB.id}/${T.id}"]`), `${name}: the score screen has no way back to the lessons`);
   await stop(`${name}-result-${mode}`, { long: true, wait: 700, shot: look });
   const list = await server('/__attempts'), at = list[list.length - 1];
-  must(list.length === before + 1 && at && at.subject === 're' && at.topic === T.id && at.lesson === L.id && at.lessonTitle === L.title && at.score === score && at.total === n && at.detail.length === n
-    && at.detail.every(d => d.kind === 're' && d.prompt && d.given && d.correct && (d.right ? d.given === d.correct && !d.slip : d.given !== d.correct && d.slip === 're')),
+  must(list.length === before + 1 && at && at.subject === SB.id && at.topic === T.id && at.lesson === L.id && at.lessonTitle === L.title && at.score === score && at.total === n && at.detail.length === n
+    && at.detail.every(d => d.kind === SB.id && d.prompt && d.given && d.correct && (d.right ? d.given === d.correct && !d.slip : d.given !== d.correct && d.slip === SB.id)),
     `${name}: the sheet did not get the attempt (${JSON.stringify(at || {}).slice(0, 160)})`);
   if (at && mode === 'helped') must(at.detail[0].helped === true && at.detail.slice(1).every(d => d.helped === false), `${name}: "helped" was not recorded`);
   if (mode === 'wrong') must((await p.$$('.review li')).length === n - score, `${name}: the "look at these again" list does not have ${n - score} questions`);
@@ -679,34 +692,34 @@ async function reQuiz(T, L, mode, look) {
 }
 async function re(first) {
   const p = S.page;
-  await section('re-list', async () => {
-    await p.evaluate(() => { location.hash = '#/'; }); await sleep(500); await tap('.subject[href="#/s/re"]'); await stop('re-topics', { wait: 900 });
-    must((await p.$$eval('a.card', e => e.map(x => x.getAttribute('href')).join(','))) === REC.TOPICS.map(T => '#/re/' + T.id).join(','), 'the RE page does not list its three topics');
+  await section(SB.pre + 'list', async () => {
+    await p.evaluate(() => { location.hash = '#/'; }); await sleep(500); await tap(`.subject[href="#/s/${SB.id}"]`); await stop(SB.pre + 'topics', { wait: 900 });
+    must((await p.$$eval('a.card', e => e.map(x => x.getAttribute('href')).join(','))) === REC.TOPICS.map(T => `#/${SB.id}/` + T.id).join(','), `the ${SB.name} page does not list its ${REC.TOPICS.length} topics`);
     for (const T of REC.TOPICS) {
-      await p.evaluate(t => { location.hash = '#/re/' + t; }, T.id); await stop('re-lessons-' + T.id, { wait: 1100 });
-      must((await p.$$eval('a.card', e => e.length)) === T.lessons.length, `RE ${T.title} does not show ${T.lessons.length} lessons`);
-      must(await p.$('#app a.back[href="#/s/re"]'), `RE ${T.title} has no way back to RE`);
+      await p.evaluate(h => { location.hash = h; }, `#/${SB.id}/` + T.id); await stop(SB.pre + 'lessons-' + T.id, { wait: 1100 });
+      must((await p.$$eval('a.card', e => e.length)) === T.lessons.length, `${SB.name} ${T.title} does not show ${T.lessons.length} lessons`);
+      must(await p.$(`#app a.back[href="#/s/${SB.id}"]`), `${SB.name} ${T.title} has no way back to ${SB.name}`);
     }
   });
   let k = 0;
   for (const T of REC.TOPICS) for (const L of T.lessons) {
     const look = true, mode = L.mix ? 'right' : ['right', 'wrong'][k % 2], qmode = ['right', 'helped'][k % 2]; k++;
     if (!L.mix) {
-      await section(`re-${L.id}-see`, () => reSee(T, L, look));
-      await section(`re-${L.id}-try`, () => reTry(T, L, mode, look));
-      if (mode === 'wrong' && first) await section(`re-${L.id}-try-right`, () => reTry(T, L, 'right', false));
+      await section(`${SB.pre}${L.id}-see`, () => reSee(T, L, look));
+      await section(`${SB.pre}${L.id}-try`, () => reTry(T, L, mode, look));
+      if (mode === 'wrong' && first) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', false));
     }
-    await section(`re-${L.id}-quiz`, async () => {
-      must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `RE ${L.id}: a clean quiz did not score full marks`);
-      must((await p.evaluate(x => Store.stars(x), `re.${T.id}.${L.id}`)) === 3, `RE ${L.id}: a clean quiz did not earn 3 stars`);
+    await section(`${SB.pre}${L.id}-quiz`, async () => {
+      must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `${SB.name} ${L.id}: a clean quiz did not score full marks`);
+      must((await p.evaluate(x => Store.stars(x), `${SB.id}.${T.id}.${L.id}`)) === 3, `${SB.name} ${L.id}: a clean quiz did not earn 3 stars`);
     });
   }
-  await section('re-stars', async () => {
+  await section(SB.pre + 'stars', async () => {
     const T = REC.TOPICS[0], L = T.lessons[1], M = T.lessons[T.lessons.length - 1];
     await reQuiz(T, L, 'wrong', true); await reQuiz(T, M, 'wrong', first);
-    for (const x of [L, M]) must((await p.evaluate(key => Store.stars(key), `re.${T.id}.${x.id}`)) === 3, `RE ${x.id}: stars were taken away by a worse quiz`);
-    await p.evaluate(t => { location.hash = '#/re/' + t; }, T.id); await stop('re-lessons-after', { wait: 1100 });
-    await p.evaluate(() => { location.hash = '#/s/re'; }); await stop('re-topics-after', { wait: 900 });
+    for (const x of [L, M]) must((await p.evaluate(key => Store.stars(key), `${SB.id}.${T.id}.${x.id}`)) === 3, `${SB.name} ${x.id}: stars were taken away by a worse quiz`);
+    await p.evaluate(h => { location.hash = h; }, `#/${SB.id}/` + T.id); await stop(SB.pre + 'lessons-after', { wait: 1100 });
+    await p.evaluate(h => { location.hash = h; }, '#/s/' + SB.id); await stop(SB.pre + 'topics-after', { wait: 900 });
   });
 }
 
@@ -741,17 +754,17 @@ async function dad(browser, w, h, name) {
 }
 
 async function dadRE(browser, w, h, name) {
-  await section('dad-re-' + name, async () => {
+  await section('dad-' + SB.pre + name, async () => {
     const T = REC.TOPICS[0], L = T.lessons[1], M = T.lessons[T.lessons.length - 1], n = REC.quizN(L), got = n - Math.ceil(n / 2);
     const p = await open(browser, w, h, appUrl('#k=test-dad')); await p.waitForFunction(() => /\/admin\//.test(location.pathname), { timeout: 8000 });
     await sleep(1500); const body = await p.evaluate(() => document.body.textContent);
-    [`RE, ${T.title}: ${T.lessons[0].title}`, `RE, ${T.title}: ${L.title}`, `RE, ${T.title}: ${M.title}`, `RE, ${REC.TOPICS[1].title}: ${REC.TOPICS[1].lessons[0].title}`,
-      `RE, ${REC.TOPICS[2].title}: ${REC.TOPICS[2].lessons[0].title}`, `RE: ${L.title}`].forEach(t => must(body.indexOf(t) >= 0, `Dad's page does not say "${t}"`));
-    must(!/RE, religion|undefined|\[object/.test(body), `Dad's page shows a broken RE name`);
-    await p.evaluate((t, sc) => { const b = [...document.querySelectorAll('.row-btn')].find(x => x.textContent.indexOf(t) >= 0 && x.textContent.indexOf(sc) >= 0); if (b) b.click(); }, `RE, ${T.title}: ${L.title}`, `${got} / ${n}`); await sleep(300);
+    [`${SB.name}, ${T.title}: ${T.lessons[0].title}`, `${SB.name}, ${T.title}: ${L.title}`, `${SB.name}, ${T.title}: ${M.title}`, `${SB.name}, ${REC.TOPICS[1].title}: ${REC.TOPICS[1].lessons[0].title}`,
+      `${SB.name}, ${REC.TOPICS[2].title}: ${REC.TOPICS[2].lessons[0].title}`, `${SB.name}: ${L.title}`].forEach(t => must(body.indexOf(t) >= 0, `Dad's page does not say "${t}"`));
+    must(!SB.bad.test(body), `Dad's page shows a broken ${SB.name} name`);
+    await p.evaluate((t, sc) => { const b = [...document.querySelectorAll('.row-btn')].find(x => x.textContent.indexOf(t) >= 0 && x.textContent.indexOf(sc) >= 0); if (b) b.click(); }, `${SB.name}, ${T.title}: ${L.title}`, `${got} / ${n}`); await sleep(300);
     const shown = await p.evaluate(() => { const d = document.querySelector('.quiz div:not([hidden]) .qs'); return d ? d.innerText.replace(/\s+/g, ' ') : ''; });
-    must(/Anya: [A-Za-z]/.test(shown) && /Answer: [A-Za-z]/.test(shown) && shown.indexOf('RE: ' + L.title) >= 0, `Dad's page: the wrong RE quiz does not show her answers in words (${shown.slice(0, 160)})`);
-    await stop('admin-re-open-' + name, { root: 'body', long: true });
+    must(/Anya: [A-Za-z]/.test(shown) && /Answer: [A-Za-z]/.test(shown) && shown.indexOf(SB.name + ': ' + L.title) >= 0, `Dad's page: the wrong ${SB.name} quiz does not show her answers in words (${shown.slice(0, 160)})`);
+    await stop('admin-' + SB.pre + 'open-' + name, { root: 'body', long: true });
     await p.close();
   });
 }
@@ -761,6 +774,10 @@ async function walk(browser, w, h, first) {
   if (process.env.ONLY === 're') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
+  }
+  if (process.env.ONLY === 'science') {
+    const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
+    useSub('science'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
   }
   if (process.env.ONLY === 'times') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
@@ -812,9 +829,9 @@ async function walk(browser, w, h, first) {
       must((await q.evaluate(() => Store.stars('maths.angles.1'))) === 3, 'a new device did not get her stars from the sheet'); await q.close(); S.page = p;
     });
   } else await section('mixed', () => quiz('mixed', 'right', true));
-  S.page = p; await minus(first); await times(first); await re(first);
+  S.page = p; await minus(first); await times(first); useSub('re'); await re(first); useSub('science'); await re(first); useSub('re');
   await p.close();
-  if (first || w > 1000) { await dad(browser, w, h, S.tag); await dadRE(browser, w, h, S.tag); }
+  if (first || w > 1000) { await dad(browser, w, h, S.tag); await dadRE(browser, w, h, S.tag); useSub('science'); await dadRE(browser, w, h, S.tag); useSub('re'); }
   notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`);
 }
 
@@ -894,7 +911,23 @@ async function controls(browser) {   // the checker must catch planted faults, o
     const turned = (await p.evaluate(fitCheck, { noScroll: true })).prose;
     if (seen > 25 && hid === seen && turned >= 60) caught++; else fails.push(`CONTROL NOT CAUGHT: only the side of the card she can see is counted (${seen}, ${hid}, ${turned})`);
   }
-  await p.close(); await server('/__reset', 'POST'); notes.push(`controls caught: ${caught} of ${total + 7}`);
+  // Science: the same player with its own engine, so the same faults are planted against window.SCI; and a diagram shrunk until its words are too small
+  useSub('science'); let sk = 0;
+  for (const k of ['order', 'match', 'sort']) {
+    const f = kindOf(k); if (!f) continue; const [T, L] = f; let got = ''; sk++;
+    await p.goto('about:blank');   // a real reload: a goto that only changes the #part keeps the last control's planted __answer
+    await p.goto(`${BASE}/?fast=1&seed=7#/science/${T.id}`, { waitUntil: 'load' }); await sleep(300); await p.evaluate(() => { SCI.mark = (act, given) => (act.items || act.left).map(() => true); });
+    S.strict = true; try { await reTry(T, L, 'wrong', false); } catch (e) { got = String(e.message); } S.strict = false;
+    if (/^CAUGHT .*marked the wrong way/.test(got)) caught++; else fails.push(`CONTROL NOT CAUGHT: a wrong Science ${k} marked right (${got.slice(0, 120)})`);
+  }
+  { let T, L; for (const t of REC.TOPICS) for (const l of t.lessons) if (!T && !l.mix && l.cards.some(c => /^dg:/.test(c.qpic || ''))) { T = t; L = l; }
+    await p.goto('about:blank'); await p.goto(`${BASE}/?fast=1&seed=7#/science/${T.id}`, { waitUntil: 'load' }); await sleep(300); await p.evaluate(h => { location.hash = h; }, `#/science/${T.id}/${L.id}/see`); await p.waitForSelector('#card', { visible: true, timeout: 8000 });
+    for (let i = 0; i < L.cards.length && !(await p.$('.cfront img.sfig:not(.ghs)')); i++) { await p.evaluate(() => { document.querySelector('#card').click(); }); await sleep(500); await p.evaluate(() => { const n = document.querySelector('#next'); if (n && !n.hidden) n.click(); }); await sleep(500); }
+    await p.evaluate(() => { const i = document.querySelector('.cfront img.sfig:not(.ghs)'); if (i) i.style.cssText = 'width:48px !important;height:48px !important'; });   // a box far too small for any diagram's words
+    if ((await p.evaluate(fitCheck, { noScroll: true, dg: DG })).out.some(m => m.indexOf('the words on the diagram') >= 0)) caught++; else fails.push('CONTROL NOT CAUGHT: a diagram drawn too small to read'); sk++;
+  }
+  useSub('re');
+  await p.close(); await server('/__reset', 'POST'); notes.push(`controls caught: ${caught} of ${total + 7 + sk}`);
 }
 
 (async () => {

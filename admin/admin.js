@@ -49,8 +49,11 @@
   function isMinus(a) { return !!a && (a.topic === 'minus' || /^m(\d+|mix)$/.test(String(a.lesson || ''))); }
   var RE_TOPICS = { bible: 'The Bible', gospels: 'The Gospels', stories: 'Bible stories' };
   function isRE(a) { return !!a && a.subject === 're'; }
+  var SCI_TOPICS = { haz: 'Hazard symbols', sol: 'Solubility', sep: 'Separating techniques', acid: 'Acids and bases', 'for': 'Forces', wt: 'Weight and parachutes' };
+  function isSCI(a) { return !!a && a.subject === 'science'; }
   function slipLabel(d, a) {
     if (isRE(a)) return 'RE: ' + (d.lessonTitle || a.lessonTitle || 'a religion question');
+    if (isSCI(a)) return 'Science: ' + (d.lessonTitle || a.lessonTitle || 'a science question');
     if (d.topic === 'minus' || (!d.topic && isMinus(a))) return MINUS_SLIPS[d.slip] || 'Something else';
     if (d.topic === 'times' || isTimes(a)) {
       if (d.slip === 'added' && BOX_ADD[d.kind]) return MINUS_SLIPS.added;
@@ -61,6 +64,7 @@
   function lessonName(a) {
     var t = a.lessonTitle || ('Lesson ' + a.lesson);
     if (isRE(a)) return 'RE, ' + (RE_TOPICS[a.topic] || 'religion') + ': ' + t;
+    if (isSCI(a)) return 'Science, ' + (SCI_TOPICS[a.topic] || 'science') + ': ' + t;
     return isTimes(a) ? 'Times and divide: ' + t : isMinus(a) ? 'Minus numbers: ' + t : (a.lesson === 'mixed' ? 'Angles: ' + t : t);
   }
   function show(v) { return typeof v === 'number' && v < 0 ? '−' + Math.abs(v) : v; }
@@ -180,6 +184,10 @@
     if (l === 'mmix') return 150;
     if (/^t\d+$/.test(l)) return 200 + parseInt(l.slice(1), 10);
     if (l === 'tmix') return 250;
+    var SCI_MIX = { hazmix: 650, solmix: 750, sepmix: 850, acidmix: 950, formix: 1050, wtmix: 1150 };
+    if (SCI_MIX[l]) return SCI_MIX[l];
+    var sc = /^([hdpafw])(\d+)$/.exec(l);
+    if (sc) return { h: 600, d: 700, p: 800, a: 900, f: 1000, w: 1100 }[sc[1]] + parseInt(sc[2], 10);
     var re = /^([bgs])(\d+|mix)$/.exec(l);
     if (re) return { b: 300, g: 400, s: 500 }[re[1]] + (re[2] === 'mix' ? 50 : parseInt(re[2], 10));
     var n = parseInt(l, 10); return isNaN(n) ? 999 : n;

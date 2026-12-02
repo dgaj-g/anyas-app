@@ -1,0 +1,401 @@
+{
+ "facts": {
+  "haz.why.danger": "Hazard symbols are used to warn of danger. That is their main job.",
+  "haz.why.eye": "Hazard symbols are eye catching.",
+  "haz.why.language": "Hazard symbols can be understood even if you do not speak the language.",
+  "haz.why.read": "If you have trouble reading, you can look at the pictures.",
+  "haz.why.agreed": "Hazard symbols are internationally agreed.",
+  "haz.cor.pic": "The corrosive symbol shows liquid pouring from two test tubes onto a surface and onto a hand.",
+  "haz.cor.mean": "Corrosive means the chemical could attack and destroy living tissue, such as skin and eyes.",
+  "haz.cor.eg": "Concentrated solutions of strong acids (such as concentrated sulfuric acid) and strong alkalis (such as concentrated sodium hydroxide) are labelled corrosive.",
+  "haz.cor.safe": "With a corrosive chemical, wear gloves and eye protection, such as goggles or a face shield.",
+  "haz.cau.pic": "The caution symbol is an exclamation mark.",
+  "haz.cau.mean": "Caution means the chemical may cause an allergic skin reaction.",
+  "haz.cau.eg": "The dilute solutions of acids and alkalis normally used at school are labelled with the caution symbol.",
+  "haz.cau.safe": "With a caution chemical, wear eye protection such as safety glasses, and wash any spills off your skin immediately.",
+  "haz.tox.pic": "The toxic symbol is a skull and crossbones.",
+  "haz.tox.mean": "Toxic means the chemical can cause death if it is swallowed, breathed in or absorbed by the skin.",
+  "haz.tox.safe": "With a toxic chemical, take great care: wear gloves and eye protection, and perhaps a mask over your mouth and nose, or handle it in a fume cupboard.",
+  "haz.fla.pic": "The highly flammable symbol is a flame.",
+  "haz.fla.mean": "Highly flammable means the chemical can catch fire easily.",
+  "haz.fla.safe": "With a flammable chemical, wear safety glasses and keep it away from flames and sparks.",
+  "haz.exp.pic": "The explosive symbol shows something exploding.",
+  "haz.exp.mean": "Explosive means the chemical is likely to explode. It is chemically unstable.",
+  "haz.exp.safe": "With an explosive chemical, take extreme care when handling and storing it.",
+  "haz.weak.caution": "The caution symbol is used for weak acids and alkalis.",
+  "haz.strong.corrosive": "The corrosive symbol is used for strong acids and alkalis.",
+  "haz.spill": "If a chemical spills on your skin, wash it off immediately and report the spill immediately.",
+  "sol.solvent": "A solvent is a liquid which can dissolve other substances.",
+  "sol.solute": "A solute is a substance that is dissolved.",
+  "sol.solution": "A solution is a mixture of a dissolved solute in a solvent.",
+  "sol.soluble": "Soluble describes a substance that dissolves.",
+  "sol.insoluble": "Insoluble describes a substance that does not dissolve.",
+  "sol.saturated": "A saturated solution is one which cannot dissolve any more solute.",
+  "sol.water": "Water is an excellent solvent.",
+  "sol.three": "Water, propanone and ethanol are three solvents.",
+  "sol.nail": "Nail polish is insoluble in water but soluble in propanone.",
+  "sol.tab.salt": "Sodium chloride (salt) is a white solid that is soluble in water. It makes a colourless solution.",
+  "sol.tab.cuo": "Copper oxide is a black powder that is insoluble in water.",
+  "sol.tab.cuco3": "Copper carbonate is a green powder that is insoluble in water.",
+  "sol.tab.bicarb": "Sodium hydrogen carbonate is a white powder that is soluble in water. It makes a colourless solution.",
+  "sol.tab.cuso4": "Copper(II) sulfate is a blue solid that is soluble in water. It makes a blue solution.",
+  "sol.caco3": "Calcium carbonate is a white powdery solid which is insoluble in water.",
+  "sol.lemonade": "In lemonade the solvent is water. The sugar, flavourings and colourings are the solutes.",
+  "sol.sat.scene": "If you keep adding sugar to tea until some sugar is left at the bottom, the tea is a saturated solution: it cannot dissolve any more.",
+  "sol.sat.make": "To make a saturated solution, add the solid to water a little at a time and stir, until no more will dissolve.",
+  "sol.cyl.meniscus": "The meniscus is the U-shaped curve that the water makes at the top.",
+  "sol.cyl.read": "To read a measuring cylinder, find the bottom of the meniscus at eye level and read the line it touches.",
+  "sol.cyl.parts": "A volume has two parts: a number and a unit.",
+  "sol.cyl.unit": "Volume is measured in cm3. (1 cm3 is the same as 1 ml.)",
+  "sol.cyl.use": "A measuring cylinder is used to measure the volume of a liquid.",
+  "sol.cyl.method": "To measure 50 cm3: stand the cylinder on a flat bench, pour water in to just below the 50 line, get your eye level with the meniscus, then add drops until the bottom of the meniscus touches the 50 cm3 line.",
+  "sep.fil.use": "Filtration separates an insoluble solid from a liquid.",
+  "sep.fil.how": "Filter paper has tiny holes that let the liquid through, but the holes are too small for the solid particles.",
+  "sep.fil.filtrate": "The filtrate is the liquid which travels through the filter paper.",
+  "sep.fil.residue": "The residue is the solid left behind in the filter funnel.",
+  "sep.fil.labels": "The filtration diagram has five labels: filter funnel, filter paper, conical flask, residue and filtrate.",
+  "sep.fil.where": "In the diagram the residue sits in the filter paper and the filtrate collects in the conical flask.",
+  "sep.fil.solution": "A solution, such as copper(II) sulfate solution, cannot be separated by filtration.",
+  "sep.fil.sand": "Sand can be separated from a mixture of sand and water by filtration, because sand is insoluble.",
+  "sep.fil.fold": "Filter paper is folded in half, then in half again, then opened into a cone.",
+  "sep.cry.use": "Evaporation and crystallisation get a dissolved solid (the solute) back from a solution.",
+  "sep.cry.steps": "To get crystals: put the solution in an evaporating dish, evaporate some of the water, move it to a crystallising dish, then let it cool and crystallise.",
+  "sep.cry.labels": "The evaporation diagram has an evaporating basin on a gauze on a tripod, with heat underneath.",
+  "sep.cry.heat": "In a scientific drawing the Bunsen burner is shown as a block arrow with the word heat.",
+  "sep.cry.sea": "Salt is made from sea water by evaporation: the water evaporates and leaves salt crystals behind.",
+  "sep.rock.steps": "Salt from rock salt: crush it, add water and stir, filter, evaporate some of the filtrate, then leave it to cool and crystallise.",
+  "sep.rock.keep": "In the rock salt experiment you throw away the residue and keep the filtrate, because the salt is dissolved in the filtrate.",
+  "sep.chr.use": "Chromatography separates a mixture of dissolved solutes, such as the coloured pigments in ink.",
+  "sep.chr.how": "In chromatography the solvent travels up the paper carrying the solutes with it. They travel at different speeds, so they spread out.",
+  "sep.chr.fast": "A solute that is very soluble in the solvent travels quickly, so it goes furthest up the paper.",
+  "sep.chr.slow": "A solute that is attracted to the paper slows down. The least soluble dye stays nearest the line.",
+  "sep.chr.line": "Draw the line in pencil, 1 cm from the bottom of the chromatography paper.",
+  "sep.chr.samples": "Put the ink samples on the pencil line and label them in pencil.",
+  "sep.chr.below": "The level of the solvent must be below the pencil line.",
+  "sep.chr.lid": "Put a lid on the beaker and let the chromatogram run.",
+  "sep.chr.front": "When the solvent is almost at the top of the paper, take the paper out and let it dry.",
+  "sep.chr.count": "On a chromatogram, the number of spots above an ink shows how many dyes are in it.",
+  "sep.chr.gram": "The finished paper with its separated spots is called a chromatogram.",
+  "sep.chr.whypencil": "The line is drawn in pencil because pencil does not dissolve in the solvent. Ink would run.",
+  "sep.chr.whybelow": "The solvent starts below the line so the ink spots are not washed off into the solvent.",
+  "sep.pure": "A pure substance is one substance only, not a mixture. On a chromatogram it gives only one spot.",
+  "sep.distillate": "The distillate is the liquid collected in distillation.",
+  "sep.which": "Insoluble solid from a liquid: filtration. Dissolved solid from a solution: evaporation and crystallisation. Coloured pigments in ink: chromatography.",
+  "acid.sour": "Acids have a sharp, sour taste. Vinegar and lemon juice are acids.",
+  "acid.soapy": "Bases have a bitter taste, and many feel slippery and soapy.",
+  "acid.neutral": "A solution which is not acidic or basic is neutral. Water is neutral.",
+  "acid.strongweak": "Acids and alkalis can be strong or weak.",
+  "acid.care": "Use caution with weak acids and alkalis. Strong acids and alkalis are corrosive, so great care must be taken.",
+  "acid.eg.hcl": "Hydrochloric acid is a strong acid. It is found in the stomach.",
+  "acid.eg.h2so4": "Sulfuric acid is a strong acid. It is found in car batteries.",
+  "acid.eg.ethanoic": "Ethanoic acid is a weak acid. It is in vinegar.",
+  "acid.eg.formic": "Formic acid is a weak acid. It is in ant stings.",
+  "acid.eg.naoh": "Sodium hydroxide is a strong alkali. It is in dishwasher tablets.",
+  "acid.eg.bleach": "Calcium hypochlorite is a strong base. It is in household bleaches.",
+  "acid.eg.bicarb": "Sodium hydrogen carbonate is a weak alkali. It is in toothpaste and baking soda.",
+  "acid.eg.ammonia": "Ammonia solution is a weak alkali.",
+  "acid.home": "At home: lemon juice and vinegar are acids; baking powder and dishwasher tablets are alkalis; water is neutral.",
+  "acid.indicator": "An indicator is a dye which changes to a characteristic colour when an acid or an alkali is added to it.",
+  "acid.ui": "Universal indicator gives a wide range of colours. It shows how strong or weak an acid or alkali is, or if a solution is neutral.",
+  "acid.ph.number": "Each colour of universal indicator has a number. This number is the pH of the solution.",
+  "acid.ph.range": "The pH scale goes from 0 to 14.",
+  "acid.ph.write": "pH is written with a small p and a capital H.",
+  "acid.ph.strongacid": "A strong acid has pH 0 to 2. Universal indicator turns red.",
+  "acid.ph.weakacid": "A weak acid has pH 3 to 6. Universal indicator turns yellow.",
+  "acid.ph.neutral": "A neutral solution has pH 7. Universal indicator turns green.",
+  "acid.ph.weakalkali": "A weak alkali has pH 8 to 11. Universal indicator turns blue.",
+  "acid.ph.strongalkali": "A strong alkali has pH 12 to 14. Universal indicator turns purple.",
+  "acid.ph.below7": "Acids have a pH below 7. Alkalis have a pH above 7.",
+  "acid.method": "To find a pH: put universal indicator paper on a white tile, use a glass rod to put a drop of the solution on it, compare the colour with a pH chart, and record the colour and the pH.",
+  "acid.neut.def": "Neutralisation is when an acid and an alkali cancel each other out to make a neutral solution, pH 7.",
+  "acid.neut.products": "An acid and an alkali react to make a salt and water.",
+  "acid.neut.exp": "When sodium hydroxide is added a drop at a time to hydrochloric acid with universal indicator, the colour changes from red until it is green. Green shows the solution is neutral.",
+  "acid.sting.bee": "A bee sting has pH 3, so it is an acid. A weak alkali such as toothpaste can neutralise it.",
+  "acid.sting.wasp": "A wasp sting has pH 10, so it is an alkali. A weak acid such as vinegar or lemon juice can neutralise it.",
+  "acid.sting.never": "Never put hydrochloric acid on a sting. It is a strong acid, so it is corrosive and would damage your skin.",
+  "acid.antacid": "Antacid tablets neutralise some of the acid in the stomach.",
+  "acid.alkali.base": "An alkali is a base that dissolves in water.",
+  "acid.base.def": "A base is a substance that can neutralise an acid.",
+  "acid.subs": "In the question book: soap solution pH 10, sulfuric acid pH 1, water pH 7, sodium hydroxide pH 14, lemon juice pH 5, toothpaste pH 8, vinegar pH 4, washing soda pH 11.",
+  "acid.ph.table": "pH 0, 1 and 2: strong acid, red. pH 3, 4, 5 and 6: weak acid, yellow. pH 7: neutral, green. pH 8, 9, 10 and 11: weak alkali, blue. pH 12, 13 and 14: strong alkali, purple.",
+  "for.def": "A force is a push or a pull acting on an object.",
+  "for.pairs": "Forces act in pairs, opposing one another.",
+  "for.see": "We cannot see a force, but we can see its effects on an object.",
+  "for.effects": "Forces can make objects change speed, direction or shape.",
+  "for.unit": "Forces are measured in newtons (N).",
+  "for.meter": "A newton meter is used to measure forces.",
+  "for.contact": "Contact forces act between objects that are physically touching each other.",
+  "for.noncontact": "Non-contact forces act between objects that are not physically touching each other.",
+  "for.three": "There are three non-contact forces: gravitational, magnetic and electrostatic.",
+  "for.contactlist": "Friction, air resistance, water resistance, tension, reaction and upthrust are contact forces.",
+  "for.friction": "Friction is the force between two surfaces that are sliding, or trying to slide, past each other.",
+  "for.air": "Air resistance acts in the opposite direction to an object's movement as it moves through the air.",
+  "for.reaction": "The reaction force supports an object on a solid surface.",
+  "for.tension": "Tension is the force in a rope, string or wire when it is pulled from both ends.",
+  "for.upthrust": "Upthrust is the upward force from a fluid on an object floating in it.",
+  "for.gravity": "The gravitational force is the force acting on an object due to gravity. It is also called weight.",
+  "for.magnetic": "The magnetic force is the force from a magnet on a magnetic material.",
+  "for.electro": "The electrostatic force acts between two charged objects.",
+  "for.arrows": "In a force diagram the arrow shows the direction and the size of the force. The longer the arrow, the bigger the force.",
+  "for.balanced": "Balanced forces are the same size but act in opposite directions.",
+  "for.balanced.effect": "With balanced forces there is no change: the object stays still, or keeps moving in the same direction at the same speed.",
+  "for.unbalanced": "Unbalanced forces act in opposite directions but are not the same size.",
+  "for.unbalanced.effect": "With unbalanced forces the object may speed up, slow down or change direction.",
+  "for.biggest": "The change is always in the direction of the biggest force.",
+  "for.eg.runner": "A runner speeding up: the forces are unbalanced.",
+  "for.eg.ball": "A bouncing ball: the forces are unbalanced.",
+  "for.eg.car": "A parked car: the forces are balanced.",
+  "for.eg.para": "A parachutist just after opening the parachute: the forces are unbalanced.",
+  "for.eg.chair": "A person sitting on a chair: the forces are balanced.",
+  "for.eg.constant": "A car travelling at a constant speed: the forces are balanced.",
+  "for.box": "A box on a table: the reaction force pushes up and the gravitational force (weight) pulls down. They are balanced.",
+  "for.scenes": "Water keeping a boat afloat: upthrust. A table holding up a cup: reaction. What keeps a car on the ground: gravitational. A decoration hanging from a string: tension. A paperclip attracted to a magnet: magnetic. The air acting on a moving bus: air resistance. A doormat on your shoes: friction.",
+  "for.arrows.speed": "If an object is speeding up, the forward arrow is larger. If it is slowing down, the backward arrow is larger.",
+  "for.eg.tug": "In a tug of war with 210 N against 200 N the forces are unbalanced. The rope moves towards the 210 N side.",
+  "for.mass.def": "Mass is the amount of matter an object is made up of. It is measured in kilograms (kg).",
+  "for.mass.same": "The mass of an object stays the same when it moves to a different place.",
+  "for.weight.def": "Weight is the force acting on an object due to gravity. It is measured in newtons (N).",
+  "for.weight.change": "Weight depends on the gravitational field strength, so the weight of an object may change when it moves to a different place.",
+  "for.wmg": "weight = mass × gravitational field strength. In letters this is W = mg.",
+  "for.wmg.units": "W is the weight in newtons (N), m is the mass in kilograms (kg) and g is the gravitational field strength in newtons per kilogram (N/kg).",
+  "for.g": "On Earth the gravitational field strength, g, is 10 N/kg.",
+  "for.wmg.method": "To calculate weight: write the equation first, then substitute the values, then give the answer in newtons (N).",
+  "for.wmg.eg": "An object on Earth has a mass of 5 kg: weight = 5 kg × 10 N/kg = 50 N.",
+  "for.meter.use": "To measure a force, hang the object on the newton meter, or pull the object with the newton meter. Then read the scale.",
+  "for.table": "In a results table each force is given in newtons (N). The bigger the number, the bigger the force.",
+  "for.graph": "On a graph of weight against mass, weight goes up the side and mass goes along the bottom. Read the axis labels to find the units.",
+  "for.graph.read": "To read the graph, go up from the mass to the line, then go across to the side to read the weight.",
+  "for.graph.line": "On Earth every 1 kg of mass has a weight of 10 N, so the weight goes up by 10 N for each 1 kg.",
+  "for.fall.arrows": "On a falling object the weight arrow points down and the air resistance arrow points up.",
+  "for.arrows.touch": "Force arrows must touch the object in the diagram.",
+  "for.arrows.label": "Label each force arrow with the name of the force.",
+  "for.fall.steady": "When an object falls at a steady speed the forces are balanced: the air resistance is the same size as the weight.",
+  "for.fall.same": "At a steady speed the air resistance arrow and the weight arrow are the same length.",
+  "for.fall.start": "When a falling object is speeding up, the weight is bigger than the air resistance, so the weight arrow is longer.",
+  "for.air.why": "Air resistance is a drag force. It is produced when an object has to move particles of air out of the way, and this slows the object down.",
+  "for.area": "The bigger the surface area of an object, the bigger the air resistance on it, because it has to move more air particles out of the way.",
+  "for.para.time": "A parachute with a bigger surface area has more air resistance, so it falls more slowly and takes longer to fall.",
+  "for.inv.change": "The independent variable is the thing you change.",
+  "for.inv.measure": "The dependent variable is the thing you measure.",
+  "for.inv.control": "A control variable is a thing you keep the same.",
+  "for.inv.fair": "To make the investigation a fair test, change only one thing and keep everything else the same.",
+  "for.inv.para": "In the parachute investigation you change the surface area of the parachute and you measure the time it takes to fall.",
+  "for.inv.para.same": "Keep these the same: the height it is dropped from, the object hanging from it, the material of the parachute and the length of the strings.",
+  "for.inv.mat": "To find out how the material of a parachute affects the time it takes to fall, change the material and keep the surface area the same.",
+  "for.inv.timer": "Measure the time it takes to fall with a timer, in seconds (s).",
+  "for.inv.repeat": "Repeat each measurement three times and calculate the mean."
+ },
+ "dg": {
+  "cyl-eye": {
+   "type": "eye",
+   "lo": 10,
+   "hi": 40,
+   "minor": 1,
+   "read": 26
+  },
+  "cyl-37": {
+   "type": "cyl",
+   "lo": 30,
+   "hi": 50,
+   "minor": 1,
+   "read": 37
+  },
+  "cyl-18": {
+   "type": "cyl",
+   "lo": 10,
+   "hi": 30,
+   "minor": 1,
+   "read": 18
+  },
+  "cyl-64": {
+   "type": "cyl",
+   "lo": 50,
+   "hi": 90,
+   "minor": 2,
+   "read": 64
+  },
+  "cyl-46": {
+   "type": "cyl",
+   "lo": 30,
+   "hi": 70,
+   "minor": 2,
+   "read": 46
+  },
+  "filtration": {
+   "type": "labels",
+   "labels": [
+    "filter paper",
+    "filter funnel",
+    "residue",
+    "conical flask",
+    "filtrate"
+   ]
+  },
+  "filtration-letters": {
+   "type": "letters",
+   "map": {
+    "A": "filter paper",
+    "B": "filter funnel",
+    "C": "residue",
+    "D": "conical flask",
+    "E": "filtrate"
+   }
+  },
+  "evaporation": {
+   "type": "labels",
+   "labels": [
+    "evaporating basin",
+    "gauze",
+    "tripod",
+    "heat"
+   ]
+  },
+  "evaporation-letters": {
+   "type": "letters",
+   "map": {
+    "A": "evaporating basin",
+    "B": "gauze",
+    "C": "tripod",
+    "D": "heat"
+   }
+  },
+  "chromatogram": {
+   "type": "chrom",
+   "inks": {
+    "W": [
+     20,
+     45,
+     70
+    ],
+    "X": [
+     45
+    ],
+    "Y": [
+     20,
+     70
+    ],
+    "Z": [
+     45,
+     85
+    ]
+   }
+  },
+  "chrom-setup": {
+   "type": "labels",
+   "labels": [
+    "lid",
+    "beaker",
+    "paper",
+    "pencil line",
+    "ink spot",
+    "solvent"
+   ]
+  },
+  "ph-scale": {
+   "type": "ph",
+   "table": [
+    [
+     0,
+     2,
+     "strong acid",
+     "red"
+    ],
+    [
+     3,
+     6,
+     "weak acid",
+     "yellow"
+    ],
+    [
+     7,
+     7,
+     "neutral",
+     "green"
+    ],
+    [
+     8,
+     11,
+     "weak alkali",
+     "blue"
+    ],
+    [
+     12,
+     14,
+     "strong alkali",
+     "purple"
+    ]
+   ]
+  },
+  "force-box": {
+   "type": "labels",
+   "labels": [
+    "reaction force",
+    "gravitational force (weight)"
+   ]
+  },
+  "wm-graph": {
+   "type": "wm",
+   "g": 10,
+   "masses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "unit": "kg"
+  },
+  "for-table": {
+   "type": "ftable",
+   "title": "Pulling objects along a desk with a newton meter",
+   "rows": [
+    [
+     "Pencil case",
+     2
+    ],
+    [
+     "Shoe",
+     3
+    ],
+    [
+     "Book",
+     5
+    ],
+    [
+     "School bag",
+     8
+    ]
+   ]
+  },
+  "fall-steady": {
+   "type": "fall",
+   "state": "steady"
+  },
+  "fall-fast": {
+   "type": "fall",
+   "state": "fast"
+  }
+ },
+ "dgFacts": {
+  "cyl-eye": "The eye is level with the bottom of the meniscus.",
+  "cyl-37": "This measuring cylinder reads 37 cm3. Each small line is 1 cm3.",
+  "cyl-18": "This measuring cylinder reads 18 cm3. Each small line is 1 cm3.",
+  "cyl-64": "This measuring cylinder reads 64 cm3. Each small line is 2 cm3.",
+  "cyl-46": "This measuring cylinder reads 46 cm3. Each small line is 2 cm3.",
+  "filtration": "The labels on this picture are: filter paper, filter funnel, residue, conical flask and filtrate.",
+  "filtration-letters": "A is the filter paper. B is the filter funnel. C is the residue. D is the conical flask. E is the filtrate.",
+  "evaporation": "The labels on this picture are: evaporating basin, gauze, tripod and heat.",
+  "evaporation-letters": "A is the evaporating basin. B is the gauze. C is the tripod. D is the heat.",
+  "chromatogram": "On this chromatogram ink W has three spots, ink X has one spot, ink Y has two spots and ink Z has two spots. The spot that went furthest up the paper is above ink Z.",
+  "chrom-setup": "The labels on this picture are: lid, beaker, paper, pencil line, ink spot and solvent.",
+  "ph-scale": "pH 0, 1 and 2: strong acid, red. pH 3, 4, 5 and 6: weak acid, yellow. pH 7: neutral, green. pH 8, 9, 10 and 11: weak alkali, blue. pH 12, 13 and 14: strong alkali, purple.",
+  "force-box": "The labels on this picture are: reaction force and gravitational force (weight).",
+  "wm-graph": "This graph shows weight in newtons (N) up the side and mass in kilograms (kg) along the bottom. 1 kg has a weight of 10 N. 2 kg has a weight of 20 N. 3 kg has a weight of 30 N. 4 kg has a weight of 40 N. 5 kg has a weight of 50 N.",
+  "for-table": "This results table shows the force needed to pull each object along a desk. Pencil case: 2 N. Shoe: 3 N. Book: 5 N. School bag: 8 N.",
+  "fall-steady": "The air resistance arrow points up and the weight arrow points down. The two arrows are the same length.",
+  "fall-fast": "The air resistance arrow points up and the weight arrow points down. The weight arrow is longer than the air resistance arrow."
+ },
+ "rows": {},
+ "sheetOnly": []
+}

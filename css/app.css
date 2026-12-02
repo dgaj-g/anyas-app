@@ -511,6 +511,33 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
   background: linear-gradient(150deg, #4a1763 0%, #8a2c86 55%, #c44a94 100%); box-shadow: 0 8px 22px rgba(91,30,110,.35), inset 0 0 0 3px rgba(255,217,138,.55); }
 .reask .job { color: #fff; text-align: center; text-wrap: balance; font-size: clamp(19px, 5.3vw, 24px); }
 
+/* Science pictures: a hazard symbol or a diagram sits on a white plate. Diagrams fill the width they are given, so their labels stay readable. */
+.splate { display: flex; justify-content: center; align-items: center; flex: 0 1 auto; min-height: 0; max-width: 100%; background: #fff; border-radius: 16px; padding: 6px; box-shadow: 0 3px 0 rgba(30,11,58,.18); }
+.splate img { display: block; }
+.splate.gh img { width: min(20vh, 150px); height: min(20vh, 150px); }
+.recard .face:has(.splate) { justify-content: space-evenly; padding: 10px 12px; }
+.reask.haspic { max-height: none; padding: 10px 12px; }
+.reask.haspic .splate { align-self: stretch; }
+/* A screen with a picture is held to the height of the screen, and a diagram's plate takes the room that is left,
+   so nothing scrolls and the words on the diagram are as big as the screen allows. */
+#app:has(.splate) { height: 100dvh; }
+.split:has(.splate.dg) > div:first-child { flex: 1 1 0; min-height: 0; align-self: stretch; }
+.split:has(.splate.dg) > div:first-child > .reask { flex: 1 1 0; min-height: 0; }
+.recard:has(.splate.dg) { flex: 1 1 0; min-height: 0; max-height: 640px; }
+.splate.dg { position: relative; flex: 1 1 0; align-self: stretch; min-height: 96px; max-height: 480px; }
+.splate.dg img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }
+@media (max-width: 699px) { #opts.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } #opts.two .btn.opt { min-height: 52px; } }
+@media (max-width: 699px) {
+  body:has(#help:not([hidden])) .ml, body:has(#help:not([hidden])) .mr { min-height: 44px; padding-top: 3px; padding-bottom: 3px; line-height: 1.1; font-size: 14px; }
+}
+@media (max-height: 700px) and (max-width: 699px) {
+  body:has(#help:not([hidden])) .splate.gh img { width: 12vh; height: 12vh; }
+}
+#app:has(.splate.dg) { overflow: clip; }   /* a turning card's corner may poke past the screen's edge for a moment; it never makes the page scroll */
+.repic.art { display: flex; justify-content: center; } .repic.art img { display: block; width: auto; height: min(18vh, 110px); max-width: 80%; }
+.repack span img { width: 80%; height: 80%; object-fit: contain; }
+.mpic { display: block; width: 46px; height: 46px; }
+
 .badge { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px dashed #d5a9c9; color: #8a6a93; font: 700 16px/1 Quicksand, sans-serif; font-style: normal; }
 .retiles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .tile, .ml, .mr { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 7px 12px; border-radius: 16px; border: 2px solid var(--line); background: #fff; color: var(--ink);
@@ -561,7 +588,7 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
 @media (max-height: 700px) and (max-width: 699px) {
   .recard { min-height: 170px; } .repic { font-size: 36px; } .qm { width: 38px; height: 38px; font-size: 23px; }
   .tile { min-height: 46px; font-size: 15px; padding: 5px 10px; } .retiles { gap: 6px; }
-  .ml, .mr { min-height: 46px; font-size: 14px; padding: 5px 7px; } .rematch { gap: 6px; }
+  .ml, .mr { min-height: 46px; font-size: 14px; padding: 5px 7px; line-height: 1.12; } .rematch { gap: 6px; }
   .reitem, .reask { min-height: 96px; padding: 10px 14px; } .regroups dd { font-size: 13px; } .redone li { font-size: 15px; padding: 5px 10px; }
   .reitem { min-height: 84px; } .rebins { gap: 8px; } .rebins.tall .btn.bin { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
   body:has(#help:not([hidden])) .rematch, body:has(#help:not([hidden])) .retiles { gap: 4px; }
