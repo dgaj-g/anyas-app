@@ -244,6 +244,7 @@ body.booting #app { visibility: hidden; }
 
 /* small phones: help and the wrong-answer line share one place; the live ring steps aside while help is open */
 @media (max-height: 800px) { .help:not([hidden]) + #say { display: none; } }
+@media (max-height: 860px) { body:has(#tiles > li:nth-child(6)) .help:not([hidden]) + #say { display: none; } }   /* six to put in order (French months) on a tall phone: the help needs the room; the tiles still show what is wrong */
 @media (max-width: 699px) { #ctl:has(> #help:not([hidden])) > #ring { display: none; } }
 /* phones, number pad with the help open: the help already holds the line under it, and the pad needs the room */
 @media (max-width: 699px) { #ctl:has(.key) > .help:not([hidden]) + #say { display: none; } }
@@ -593,3 +594,12 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
   .reitem { min-height: 84px; } .rebins { gap: 8px; } .rebins.tall .btn.bin { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
   body:has(#help:not([hidden])) .rematch, body:has(#help:not([hidden])) .retiles { gap: 4px; }
 }
+
+/* French: a reading question. The French message sits on a cream note headed "Read this"; the English question under it. */
+.nw { white-space: nowrap; }
+.reask.read { max-height: none; gap: 12px; padding: 12px 14px; }
+.frnote { margin: 0; align-self: stretch; background: #fff8ec; color: #2a1150; border-radius: 18px; padding: 12px 14px; font: 600 clamp(18px, 5vw, 22px)/1.4 Quicksand, sans-serif; text-align: left; box-shadow: 0 4px 0 rgba(30, 11, 58, .25); }
+.frnote b { display: block; font: 700 12px/1 Quicksand, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #a0467c; margin-bottom: 6px; }
+.recard .frnote { font-size: clamp(16px, 4.4vw, 20px); }
+@media (max-height: 700px) and (max-width: 699px) { .reask.read { padding: 10px 12px; gap: 8px; min-height: 0; } .frnote { font-size: 17px; line-height: 1.35; padding: 10px 12px; } .reask.read .job { font-size: 18px; } .recard .frnote { font-size: 15px; } }
+@media (min-width: 700px) { .frnote { font-size: 28px; padding: 18px 22px; } .frnote b { font-size: 15px; } .recard .frnote { font-size: 22px; } }

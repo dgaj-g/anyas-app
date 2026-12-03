@@ -52,7 +52,7 @@ function fitCheck(o) {            // runs inside the page
   all('.help .sum').forEach(el => { const r = el.getBoundingClientRect(), box = el.closest('.help').getBoundingClientRect();
     if (el.scrollWidth > el.clientWidth + 1 || r.right > box.right - 3 || r.height > parseFloat(getComputedStyle(el).fontSize) * 2.6) out.push('a help sum does not fit on one line: ' + el.textContent); });
   if (all('.help').some(h => /object Object|undefined|NaN/.test(h.textContent))) out.push('the help shows broken words');
-  let prose = 0; all('.job, .sub, .lead, .hello, .soon h1, .soon p, .keycard h1, .verdict, .rq, .ra, .rhook, .rtext').forEach(el => { prose += words(el.textContent); });
+  let prose = 0; all('.job, .sub, .lead, .hello, .soon h1, .soon p, .keycard h1, .verdict, .rq, .ra, .rhook, .rtext').forEach(el => { prose += words(el.textContent) - [...el.querySelectorAll('[lang="fr"]')].reduce((n, f) => n + words(f.textContent), 0); }); /* the cap is on English words: French quoted on the screen is the thing being read */
   if (!o.long && prose > 25) out.push('over 25 words of reading on one screen: ' + prose);
   return { out, prose };
 }
@@ -531,7 +531,8 @@ async function times(first) {
 
 /* ---------- RE: cards, activities, quiz. The lesson list is read from the content, so a new lesson is walked without a new line here. ---------- */
 const SUBS = { re: { id: 're', C: require('../../js/re.js'), name: 'RE', pre: 're-', bad: /RE, religion|undefined|\[object/ },
-  science: { id: 'science', C: require('../../js/sci.js'), name: 'Science', pre: 'sci-', bad: /Science, science|undefined|\[object/ } };
+  science: { id: 'science', C: require('../../js/sci.js'), name: 'Science', pre: 'sci-', bad: /Science, science|undefined|\[object/ },
+  french: { id: 'french', C: require('../../js/fr.js'), name: 'French', pre: 'fr-', bad: /French, French|undefined|\[object/ } };
 let SB = SUBS.re, REC = SB.C;           // the subject being walked: RE and Science share one player
 const useSub = id => { SB = SUBS[id]; REC = SB.C; };
 const rstate = () => S.page.evaluate(() => ({ q: window.__q, a: window.__answer }));
@@ -540,6 +541,9 @@ const rsay = () => S.page.evaluate(() => { const s = document.querySelector('#sa
 const rgood = () => S.page.evaluate(() => { const v = document.querySelector('.verdict'); return v ? (v.classList.contains('good') ? 'good' : 'bad') : ''; });
 const rhelp = () => S.page.evaluate(() => { const h = document.querySelector('#help'); return h && !h.hidden ? h.querySelectorAll('li').length : 0; });
 const rsub = s => `${s === 1 ? 'is' : 'are'}`;
+/* French: a hyphenated number (dix-sept) must sit on one line wherever it shows */
+const nwCheck = async name => { if (SB.id !== 'french') return; const split = await S.page.evaluate(() => [...document.querySelectorAll('.nw')].filter(e => e.offsetParent && e.getClientRects().length > 1).map(e => e.textContent));
+  must(!split.length, `${name}: a number is split at its hyphen: ${split.join(', ')}`); };
 
 async function reSee(T, L, look) {
   const p = S.page, name = `${SB.pre}${L.id}-see`, n = L.cards.length;
@@ -556,7 +560,7 @@ async function reSee(T, L, look) {
     must((await txt('#job')) === REC.SAY.back, `${name}: the back job line is "${await txt('#job')}"`);
     must((await txt('.cback .ra')) === c.a, `${name}: card ${i + 1} does not answer "${c.a}"`);
     must(await p.$eval('#next', e => !e.hidden), `${name}: Next does not show after the card is turned`);
-    await stop(`${name}-back-${i + 1}`, { noScroll: true, wait: look && i < 2 ? 260 : 30, shot: look && i < 2 });
+    await stop(`${name}-back-${i + 1}`, { noScroll: true, wait: look && i < 2 ? 260 : 30, shot: look && i < 2 }); await nwCheck(`${name} card ${i + 1}`);
     if (i === 0) { await tap('#card'); await sleep(80); must((await txt('#job')) === REC.SAY.front && await p.$eval('#next', e => !e.hidden), `${name}: the card does not turn back, or Next went away`); await tap('#card'); await sleep(80); }
     await tap('#next'); await sleep(40);
   }
@@ -657,13 +661,15 @@ async function reQuiz(T, L, mode, look) {
     const { q, a } = await rstate(), opts = await p.$$eval('#opts .opt', e => e.map(x => x.textContent.trim()));
     must(q.i === i && (await txt('#count span')) === `Question ${i + 1} of ${n}`, `${name}: the count says "${await txt('#count span')}"`);
     must(opts.length >= 3 && opts.length <= 4 && new Set(opts).size === opts.length, `${name}: question ${i + 1} has ${opts.length} answers, or two the same`);
-    if (i < 2 || opts.some(o => o.length > 34)) await stop(`${name}-q${i + 1}`, { noScroll: true, shot: look && i < 2 });
+    if (i < 2 || opts.some(o => o.length > 34) || SB.id === 'french') await stop(`${name}-q${i + 1}`, { noScroll: true, shot: look && i < 2 });
+    await nwCheck(`${name} question ${i + 1}`);
     let pick = a;
-    if (mode === 'helped' && i === 0) {
+    if ((mode === 'helped' && i === 0) || mode === 'helpall') {
       await tap('#stuck'); await sleep(60);
       const gone = await p.$$eval('#opts .opt.no[disabled]', e => e.map(x => +x.dataset.v));
       must(gone.length === 1 && gone[0] !== a && (await rhelp()) === 2, `${name}: Stuck did not cross out one wrong answer and show two steps`);
-      await stop(`${name}-stuck`, { noScroll: true, shot: look });
+      if (mode === 'helpall') { const kind = /^read:/.test(q.f || '') ? q.f : 'card'; if (!S.helpSeen.has(kind)) { S.helpSeen.add(kind); await stop(`${name}-stuck-${kind.replace(':', '-')}`, { noScroll: true, shot: look }); } else await stop(`${name}-stuck-q${i + 1}`, { noScroll: true, shot: false }); }
+      else await stop(`${name}-stuck`, { noScroll: true, shot: look });
     }
     if (mode === 'wrong' && i % 2 === 0) pick = (a + 1) % opts.length;
     await tap(`#opts .opt[data-v="${pick}"]`); await p.waitForSelector('.verdict', { visible: true, timeout: 5000 });
@@ -687,6 +693,7 @@ async function reQuiz(T, L, mode, look) {
     && at.detail.every(d => d.kind === SB.id && d.prompt && d.given && d.correct && (d.right ? d.given === d.correct && !d.slip : d.given !== d.correct && d.slip === SB.id)),
     `${name}: the sheet did not get the attempt (${JSON.stringify(at || {}).slice(0, 160)})`);
   if (at && mode === 'helped') must(at.detail[0].helped === true && at.detail.slice(1).every(d => d.helped === false), `${name}: "helped" was not recorded`);
+  if (at && mode === 'helpall') must(at.detail.every(d => d.helped === true), `${name}: "helped" was not recorded on every question`);
   if (mode === 'wrong') must((await p.$$('.review li')).length === n - score, `${name}: the "look at these again" list does not have ${n - score} questions`);
   return score;
 }
@@ -704,16 +711,22 @@ async function re(first) {
   let k = 0;
   for (const T of REC.TOPICS) for (const L of T.lessons) {
     const look = true, mode = L.mix ? 'right' : ['right', 'wrong'][k % 2], qmode = ['right', 'helped'][k % 2]; k++;
-    if (!L.mix) {
+    if (!L.mix && L.stages.indexOf('see') >= 0) {
       await section(`${SB.pre}${L.id}-see`, () => reSee(T, L, look));
       await section(`${SB.pre}${L.id}-try`, () => reTry(T, L, mode, look));
-      if (mode === 'wrong' && first) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', false));
+      if (mode === 'wrong' && (first || (SB.id === 'french' && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
     }
     await section(`${SB.pre}${L.id}-quiz`, async () => {
       must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `${SB.name} ${L.id}: a clean quiz did not score full marks`);
       must((await p.evaluate(x => Store.stars(x), `${SB.id}.${T.id}.${L.id}`)) === 3, `${SB.name} ${L.id}: a clean quiz did not earn 3 stars`);
     });
   }
+  if (SB.id === 'french') await section('fr-read-help', async () => {   // Stuck opened on every kind of reading question: the Messages test takes the six kinds in turn
+    S.helpSeen = new Set(); const T = REC.TOPICS.find(x => x.id === 'exam'), L = T.lessons.find(x => x.id === 'x3');
+    await reQuiz(T, L, 'helpall', true);
+    const kinds = ['date', 'name', 'birthday', 'age', 'bag', 'pets'].filter(k => !S.helpSeen.has('read:' + k));
+    must(!kinds.length, `the Messages test did not show every kind of reading question with its help (missing: ${kinds.join(', ')})`);
+  });
   await section(SB.pre + 'stars', async () => {
     const T = REC.TOPICS[0], L = T.lessons[1], M = T.lessons[T.lessons.length - 1];
     await reQuiz(T, L, 'wrong', true); await reQuiz(T, M, 'wrong', first);
@@ -779,6 +792,10 @@ async function walk(browser, w, h, first) {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     useSub('science'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
   }
+  if (process.env.ONLY === 'french') {
+    const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
+    useSub('french'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
+  }
   if (process.env.ONLY === 'times') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     await times(first); await t.close(); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
@@ -789,7 +806,7 @@ async function walk(browser, w, h, first) {
     await p.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await stop('home', { wait: 1600, long: true });
     must((await txt('.hello')).replace(/\s+/g, ' ') === 'Hi Anya,what would you like help with today?' || /Hi Anya,\s*what would you like help with today\?/.test(await txt('.hello')), 'home greeting is wrong: ' + await txt('.hello'));
     must((await p.$$eval('.subject span:last-child', e => e.map(x => x.textContent.trim()).join(','))) === 'Maths,English,Science,Geography,History,French,HE,RE,Irish,Spanish', 'home subjects are wrong');
-    await tap('.subject[href="#/s/french"]'); await stop('subject-soon', { wait: 700 }); await tap('.soon a.btn'); await sleep(500);
+    await tap('.subject[href="#/s/english"]'); await stop('subject-soon', { wait: 700 }); await tap('.soon a.btn'); await sleep(500);
     await tap('.subject[href="#/s/maths"]'); await stop('maths', { wait: 900 }); await tap('a.card'); await stop('lessons', { wait: 1100 });
   });
   for (const id of [1, 2, 3, 4]) {
@@ -829,9 +846,9 @@ async function walk(browser, w, h, first) {
       must((await q.evaluate(() => Store.stars('maths.angles.1'))) === 3, 'a new device did not get her stars from the sheet'); await q.close(); S.page = p;
     });
   } else await section('mixed', () => quiz('mixed', 'right', true));
-  S.page = p; await minus(first); await times(first); useSub('re'); await re(first); useSub('science'); await re(first); useSub('re');
+  S.page = p; await minus(first); await times(first); useSub('re'); await re(first); useSub('science'); await re(first); useSub('french'); await re(first); useSub('re');
   await p.close();
-  if (first || w > 1000) { await dad(browser, w, h, S.tag); await dadRE(browser, w, h, S.tag); useSub('science'); await dadRE(browser, w, h, S.tag); useSub('re'); }
+  if (first || w > 1000) { await dad(browser, w, h, S.tag); await dadRE(browser, w, h, S.tag); useSub('science'); await dadRE(browser, w, h, S.tag); useSub('french'); await dadRE(browser, w, h, S.tag); useSub('re'); }
   notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`);
 }
 

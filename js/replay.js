@@ -1,5 +1,5 @@
 /* RE and Science screens. See it = cards she turns over. Try it = put in order, match, sort into boxes, missing word.
-   Quiz = pick an answer; the first tap counts, and the score is saved. window.REPlay and window.SCIPlay
+   Quiz = pick an answer; the first tap counts, and the score is saved. window.REPlay, window.SCIPlay and window.FRPlay
    The facts and the marking live in js/re.js and js/sci.js (the same shape). Nothing on these screens is marked until she has placed everything. */
 (function () {
  function makePlay(RE, SUBJECT) {
@@ -9,7 +9,9 @@
   const LETTERS = 'ABCDEFGH';
   /* A picture: 'ghs:<name>' is a hazard symbol, 'dg:<name>' a science diagram, anything else an emoji. alt is empty so a picture never says its own answer. */
   const PIC = /^(ghs|dg):([a-z0-9-]+)$/;
-  const art = (p, cls) => { const m = PIC.exec(p || ''); return m ? `<img class="${cls}${m[1] === 'ghs' ? ' ghs' : ''}" src="img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg" alt="" draggable="false">` : esc(p || ''); };
+  /* French text: a hyphenated word (dix-sept) never breaks at its hyphen. RE and Science text is only escaped. */
+  const FRE = SUBJECT === 'french', tx = s => FRE ? esc(s || '').replace(/“([^”]+)”/g, '“<span lang="fr">$1</span>”').replace(/([^\s“”<>?.,!]+-[^\s“”<>?.,!]+)/g, '<span class="nw">$1</span>') : esc(s || '');
+  const art = (p, cls) => { const m = PIC.exec(p || ''); return m ? `<img class="${cls}${m[1] === 'ghs' ? ' ghs' : ''}" src="img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg" alt="" draggable="false">` : tx(p || ''); };
   const isArt = p => PIC.test(p || '');
   /* a picture on its white plate: a hazard symbol keeps its size; a diagram's plate takes the room the screen has free */
   const plate = p => `<span class="splate ${/^ghs:/.test(p) ? 'gh' : 'dg'}">${art(p, 'sfig')}</span>`;
@@ -41,8 +43,8 @@
       const c = cards[i]; let turned = false;
       const ui = frame(host, RE.SAY.front, `Card ${i + 1} of ${n}`, dots(Array(i).fill(true), i, n),
         `<div class="recard" id="card" role="button" tabindex="0" aria-label="Turn the card over">
-          <div class="face cfront">${c.qpic ? plate(c.qpic) : '<i class="qm" aria-hidden="true">?</i>'}<span class="rq">${esc(c.q)}</span></div>
-          <div class="face cback" aria-hidden="true">${isArt(c.pic) ? plate(c.pic) : `<span class="repic" aria-hidden="true">${esc(c.pic || '')}</span>`}<span class="ra">${esc(c.a)}</span>${c.hook ? `<span class="rhook">${esc(c.hook)}</span>` : ''}</div></div>`);
+          <div class="face cfront">${c.note ? `<p class="frnote" lang="fr">${tx(c.note)}</p>` : c.qpic ? plate(c.qpic) : '<i class="qm" aria-hidden="true">?</i>'}<span class="rq">${tx(c.q)}</span></div>
+          <div class="face cback" aria-hidden="true">${isArt(c.pic) ? plate(c.pic) : `<span class="repic" aria-hidden="true">${esc(c.pic || '')}</span>`}<span class="ra">${tx(c.a)}</span>${c.hook ? `<span class="rhook">${tx(c.hook)}</span>` : ''}</div></div>`);
       ui.ctl.innerHTML = `<div class="help" id="help" hidden></div><button class="btn go" id="next" type="button" hidden>Next</button>${STUCK}`;
       const card = ui.pic.querySelector('#card'), next = ui.ctl.querySelector('#next'), stuck = ui.ctl.querySelector('#stuck'), help = ui.ctl.querySelector('#help');
       const turn = () => {
@@ -175,14 +177,14 @@
     function place(act) {
       const gap = act.kind === 'gap', n = act.items.length, given = Array(n).fill(null), tried = act.items.map(() => []);
       let queue = act.items.map((x, i) => i), qi = 0, fails = 0, open = false;
-      const textOf = (it, word) => gap ? esc(it.text).replace('___', word == null ? '<b class="blank"></b>' : `<b class="blank yes">${esc(word)}</b>`) : esc(it.text);
+      const textOf = (it, word) => gap ? tx(it.text).replace('___', word == null ? '<b class="blank"></b>' : `<b class="blank yes">${tx(word)}</b>`) : tx(it.text);
       const cols = bins => 'n' + bins.length + (bins.length === 3 && bins.some(b => b.length > 10) ? ' tall' : '');
       function show() {
         const idx = queue[qi], it = act.items[idx];
         const ui = head(act, `<div class="reitem" id="item"><span class="rn">${qi + 1} of ${queue.length}</span><p class="rtext">${textOf(it)}</p></div>`);
         ui.ctl.innerHTML = `<div class="help" id="help" hidden></div>
           <div class="rebins ${cols(it.bins)}" id="bins">${it.bins.map((b, k) => { const x = tried[idx].indexOf(k) >= 0;
-            return `<button class="btn soft opt words bin${x ? ' no' : ''}" type="button" data-b="${k}"${x ? ' disabled' : ''}>${esc(b)}</button>`; }).join('')}</div>
+            return `<button class="btn soft opt words bin${x ? ' no' : ''}" type="button" data-b="${k}"${x ? ' disabled' : ''}>${tx(b)}</button>`; }).join('')}</div>
           <div class="duo"><button class="btn soft small" id="undo" type="button"${qi ? '' : ' hidden'}>Go back one</button>${STUCK}</div>`;
         if (open || fails >= 2) openHelp(ui, helpFor(act));
         tell(act, { item: qi, items: queue.length }); want(it.right);
@@ -225,12 +227,13 @@
       const q = qs[i], t0 = Date.now(), label = `Question ${i + 1} of ${n}`; let helped = false, over = false;
       host.className = 'sheet';
       host.innerHTML = `<div class="qhead"><div class="count" id="count"><span>${label}</span>${dots(marks, i, n)}</div></div>
-        <div class="split resplit"><div><div class="reask${q.pic ? ' haspic' : ''}" id="pic">${q.pic ? plate(q.pic) : '<i class="qm" aria-hidden="true">?</i>'}<p class="job" id="job">${esc(q.prompt)}</p></div></div>
-        <div id="ctl"><div class="stack${q.pic && q.options.every(o => o.length <= 26) ? ' two' : ''}" id="opts">${q.options.map((o, k) => `<button class="btn soft opt words" type="button" data-v="${k}">${esc(o)}</button>`).join('')}</div>
+        <div class="split resplit"><div><div class="reask${q.text ? ' read' : q.pic ? ' haspic' : ''}" id="pic">${q.text ? `<p class="frnote" lang="fr"><b>Read this</b>${tx(q.text)}</p>` : q.pic ? plate(q.pic) : '<i class="qm" aria-hidden="true">?</i>'}<p class="job" id="job">${tx(q.prompt)}</p></div></div>
+        <div id="ctl"><div class="stack${q.text || (q.pic && q.options.every(o => o.length <= 26)) ? ' two' : ''}" id="opts">${q.options.map((o, k) => `<button class="btn soft opt words" type="button" data-v="${k}">${tx(o)}</button>`).join('')}</div>
           <div class="help" id="help" hidden></div>${STUCK}</div></div>`;
       window.scrollTo(0, 0);
       const ctl = host.querySelector('#ctl'), pic = host.querySelector('#pic'), ui = { ctl, pic };
-      hook(ctx, L, 'quiz', { i, n, f: q.f, from: q.lesson, text: q.prompt }); want(q.answer);
+      const asked = q.text ? `${q.text} — ${q.prompt}` : q.prompt;   // a reading question is saved as the message, then the question
+      hook(ctx, L, 'quiz', { i, n, f: q.f, from: q.lesson, text: asked }); want(q.answer);
       ctl.onclick = e => {
         const b = e.target.closest('button'); if (!b || !R.live()) return;
         if (b.id === 'next') { i++; return i < n ? ask() : finish(); }
@@ -239,22 +242,22 @@
           helped = true;
           const w = [...ctl.querySelectorAll('.opt')].find(o => +o.dataset.v !== q.answer && !o.disabled);
           if (w) { w.classList.add('no'); w.disabled = true; }
-          return openHelp(ui, RE.HELP.quiz);
+          return openHelp(ui, q.help || RE.HELP.quiz);
         }
         if (b.dataset.v == null || b.disabled) return;
         over = true;
         const given = +b.dataset.v, right = given === q.answer; marks.push(right);
-        detail.push({ n: i + 1, kind: SUBJECT, topic: ctx.topic, lesson: q.lesson, lessonTitle: q.lessonTitle, prompt: q.prompt, given: q.options[given], correct: q.options[q.answer], right, slip: right ? '' : SUBJECT, ms: Date.now() - t0, helped });
-        if (!right) review.push(`<li class="n"><span class="m">${i + 1}</span><div>${esc(q.prompt)}<small>You said: ${esc(q.options[given])}<br>The answer: ${esc(q.options[q.answer])}</small></div></li>`);
+        detail.push({ n: i + 1, kind: SUBJECT, topic: ctx.topic, lesson: q.lesson, lessonTitle: q.lessonTitle, prompt: asked, given: q.options[given], correct: q.options[q.answer], right, slip: right ? '' : SUBJECT, ms: Date.now() - t0, helped });
+        if (!right) review.push(`<li class="n"><span class="m">${i + 1}</span><div>${q.text ? `<i lang="fr">${tx(q.text)}</i><br>` : ''}${tx(q.prompt)}<small>You said: ${tx(q.options[given])}<br>The answer: ${tx(q.options[q.answer])}</small></div></li>`);
         ctl.querySelectorAll('.opt').forEach(o => {         // her answer and the right answer stay; the rest step aside
           const k = +o.dataset.v; o.disabled = false; o.classList.remove('no');
           if (k === q.answer) o.classList.add('yes'); else if (k === given) o.classList.add('no'); else o.hidden = true;
         });
         ctl.querySelector('#help').remove(); ctl.querySelector('#stuck').remove();
-        ctl.insertAdjacentHTML('beforeend', `<p class="verdict ${right ? 'good' : 'bad'}">${right ? 'Yes! ' : 'Not this time. '}${esc(q.why)}</p>
+        ctl.insertAdjacentHTML('beforeend', `<p class="verdict ${right ? 'good' : 'bad'}">${right ? 'Yes! ' : 'Not this time. '}${tx(q.why)}</p>
           <button class="btn go" id="next" type="button">${i + 1 < n ? 'Next question' : 'See my score'}</button>`);
         host.querySelector('#count').innerHTML = `<span>${label}</span>${dots(marks, -1, n)}`;
-        hook(ctx, L, 'quiz', { i, n, f: q.f, from: q.lesson, text: q.prompt, answered: true, right });
+        hook(ctx, L, 'quiz', { i, n, f: q.f, from: q.lesson, text: asked, answered: true, right });
         if (right) { FX.chime('right'); FX.at(pic, 26); } else { FX.settle(); FX.chime('wrong'); reshake(pic); }
       };
     }
@@ -269,4 +272,5 @@
  }
   window.REPlay = makePlay(window.RE, 're');
   if (window.SCI) window.SCIPlay = makePlay(window.SCI, 'science');
+  if (window.FR) window.FRPlay = makePlay(window.FR, 'french');
 })();

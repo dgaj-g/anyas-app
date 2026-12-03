@@ -21,7 +21,10 @@
   const SCIENCE = {};
   SCI.TOPICS.forEach(T => { SCIENCE[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => SCI.lesson(T.id, id), stages: l => l.stages, num: l => l.num,
     run: (stage, host, L, ctx) => SCIPlay[stage === 'try' ? 'tryIt' : stage](host, L, ctx) }; });
-  const BOOK = { maths: MATHS, science: SCIENCE, re: RELIGION };
+  const FRENCH = {};
+  FR.TOPICS.forEach(T => { FRENCH[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => FR.lesson(T.id, id), stages: l => l.stages, num: l => l.num,
+    run: (stage, host, L, ctx) => FRPlay[stage === 'try' ? 'tryIt' : stage](host, L, ctx) }; });
+  const BOOK = { maths: MATHS, science: SCIENCE, re: RELIGION, french: FRENCH };
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const topic = (sid, tid) => has(BOOK, sid) && has(BOOK[sid], tid) ? BOOK[sid][tid] : null;
   const subjectName = sid => SUBJECTS.find(x => x[0] === sid)[1];

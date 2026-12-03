@@ -51,9 +51,15 @@
   function isRE(a) { return !!a && a.subject === 're'; }
   var SCI_TOPICS = { haz: 'Hazard symbols', sol: 'Solubility', sep: 'Separating techniques', acid: 'Acids and bases', 'for': 'Forces', wt: 'Weight and parachutes' };
   function isSCI(a) { return !!a && a.subject === 'science'; }
+  /* French lesson ids (m1, a1, s1, p1) are also used by other subjects, so French is grouped under its own key */
+  var FR_TOPICS = { sac: 'My school bag', nombres: 'Numbers 1 to 31', mois: 'The 12 months', anniv: 'My birthday', animaux: 'Pets', exam: 'Exam practice' };
+  var FR_ORDER = { sac: 1200, nombres: 1300, mois: 1400, anniv: 1500, animaux: 1600, exam: 1700 };
+  function isFR(a) { return !!a && a.subject === 'french'; }
+  function groupKey(a) { return isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : a.lesson; }
   function slipLabel(d, a) {
     if (isRE(a)) return 'RE: ' + (d.lessonTitle || a.lessonTitle || 'a religion question');
     if (isSCI(a)) return 'Science: ' + (d.lessonTitle || a.lessonTitle || 'a science question');
+    if (isFR(a)) return 'French: ' + (d.lessonTitle || a.lessonTitle || 'a French question');
     if (d.topic === 'minus' || (!d.topic && isMinus(a))) return MINUS_SLIPS[d.slip] || 'Something else';
     if (d.topic === 'times' || isTimes(a)) {
       if (d.slip === 'added' && BOX_ADD[d.kind]) return MINUS_SLIPS.added;
@@ -65,6 +71,7 @@
     var t = a.lessonTitle || ('Lesson ' + a.lesson);
     if (isRE(a)) return 'RE, ' + (RE_TOPICS[a.topic] || 'religion') + ': ' + t;
     if (isSCI(a)) return 'Science, ' + (SCI_TOPICS[a.topic] || 'science') + ': ' + t;
+    if (isFR(a)) return 'French, ' + (FR_TOPICS[a.topic] || 'French') + ': ' + t;
     return isTimes(a) ? 'Times and divide: ' + t : isMinus(a) ? 'Minus numbers: ' + t : (a.lesson === 'mixed' ? 'Angles: ' + t : t);
   }
   function show(v) { return typeof v === 'number' && v < 0 ? '−' + Math.abs(v) : v; }
@@ -178,6 +185,8 @@
   function stamp(a) { return a.finishedAt || a.startedAt || ''; }
   function time(a) { var t = new Date(stamp(a)).getTime(); return isNaN(t) ? 0 : t; }
   function lessonOrder(l) {
+    var fr = /^fr:([a-z]+):[a-z]*?(\d+|mix)$/.exec(l);
+    if (fr) return (FR_ORDER[fr[1]] || 1800) + (fr[2] === 'mix' ? 50 : parseInt(fr[2], 10));
     if (l === 'plan') return 3.5;
     if (l === 'mixed') return 50;
     if (/^m\d+$/.test(l)) return 100 + parseInt(l.slice(1), 10);
@@ -228,7 +237,7 @@
 
   function summaries(attempts) {
     var by = {};
-    attempts.forEach(function (a) { (by[a.lesson] = by[a.lesson] || []).push(a); });
+    attempts.forEach(function (a) { var k = groupKey(a); (by[k] = by[k] || []).push(a); });
     var wrap = el('div', { class: 'cards' });
     Object.keys(by).sort(function (x, y) { return lessonOrder(x) - lessonOrder(y); }).forEach(function (l) {
       var list = by[l];
