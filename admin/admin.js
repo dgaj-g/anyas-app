@@ -55,11 +55,16 @@
   var FR_TOPICS = { sac: 'My school bag', nombres: 'Numbers 1 to 31', mois: 'The 12 months', anniv: 'My birthday', animaux: 'Pets', exam: 'Exam practice' };
   var FR_ORDER = { sac: 1200, nombres: 1300, mois: 1400, anniv: 1500, animaux: 1600, exam: 1700 };
   function isFR(a) { return !!a && a.subject === 'french'; }
-  function groupKey(a) { return isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : a.lesson; }
+  /* HE lesson ids are grouped under their own key too */
+  var HE_TOPICS = { hyg: 'Hygiene and safety', equip: 'Equipment and the cooker', eat: 'The Eatwell Guide', aid: 'First aid', hexam: 'Exam practice' };
+  var HE_ORDER = { hyg: 1900, equip: 2000, eat: 2100, aid: 2200, hexam: 2300 };
+  function isHE(a) { return !!a && a.subject === 'he'; }
+  function groupKey(a) { return isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : isHE(a) ? 'he:' + a.topic + ':' + a.lesson : a.lesson; }
   function slipLabel(d, a) {
     if (isRE(a)) return 'RE: ' + (d.lessonTitle || a.lessonTitle || 'a religion question');
     if (isSCI(a)) return 'Science: ' + (d.lessonTitle || a.lessonTitle || 'a science question');
     if (isFR(a)) return 'French: ' + (d.lessonTitle || a.lessonTitle || 'a French question');
+    if (isHE(a)) return 'HE: ' + (d.lessonTitle || a.lessonTitle || 'an HE question');
     if (d.topic === 'minus' || (!d.topic && isMinus(a))) return MINUS_SLIPS[d.slip] || 'Something else';
     if (d.topic === 'times' || isTimes(a)) {
       if (d.slip === 'added' && BOX_ADD[d.kind]) return MINUS_SLIPS.added;
@@ -72,6 +77,7 @@
     if (isRE(a)) return 'RE, ' + (RE_TOPICS[a.topic] || 'religion') + ': ' + t;
     if (isSCI(a)) return 'Science, ' + (SCI_TOPICS[a.topic] || 'science') + ': ' + t;
     if (isFR(a)) return 'French, ' + (FR_TOPICS[a.topic] || 'French') + ': ' + t;
+    if (isHE(a)) return 'HE, ' + (HE_TOPICS[a.topic] || 'HE') + ': ' + t;
     return isTimes(a) ? 'Times and divide: ' + t : isMinus(a) ? 'Minus numbers: ' + t : (a.lesson === 'mixed' ? 'Angles: ' + t : t);
   }
   function show(v) { return typeof v === 'number' && v < 0 ? '−' + Math.abs(v) : v; }
@@ -187,6 +193,8 @@
   function lessonOrder(l) {
     var fr = /^fr:([a-z]+):[a-z]*?(\d+|mix)$/.exec(l);
     if (fr) return (FR_ORDER[fr[1]] || 1800) + (fr[2] === 'mix' ? 50 : parseInt(fr[2], 10));
+    var he = /^he:([a-z]+):[a-z]*?(\d+|mix)$/.exec(l);
+    if (he) return (HE_ORDER[he[1]] || 2400) + (he[2] === 'mix' ? 50 : parseInt(he[2], 10));
     if (l === 'plan') return 3.5;
     if (l === 'mixed') return 50;
     if (/^m\d+$/.test(l)) return 100 + parseInt(l.slice(1), 10);

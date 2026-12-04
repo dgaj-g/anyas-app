@@ -85,3 +85,6 @@ input[type=text], input[type=password] { width: 100%; min-height: 48px; padding:
 
 .nw { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } * { scroll-behavior: auto !important; transition: none !important; } }
+
+.credit { max-width: 40rem; margin: 1.5rem auto; padding: 0 1rem; font-size: .8rem; opacity: .75; text-align: center; }
+.credit a { display: inline-block; min-height: 44px; line-height: 44px; padding: 0 .4rem; }

@@ -532,7 +532,8 @@ async function times(first) {
 /* ---------- RE: cards, activities, quiz. The lesson list is read from the content, so a new lesson is walked without a new line here. ---------- */
 const SUBS = { re: { id: 're', C: require('../../js/re.js'), name: 'RE', pre: 're-', bad: /RE, religion|undefined|\[object/ },
   science: { id: 'science', C: require('../../js/sci.js'), name: 'Science', pre: 'sci-', bad: /Science, science|undefined|\[object/ },
-  french: { id: 'french', C: require('../../js/fr.js'), name: 'French', pre: 'fr-', bad: /French, French|undefined|\[object/ } };
+  french: { id: 'french', C: require('../../js/fr.js'), name: 'French', pre: 'fr-', bad: /French, French|undefined|\[object/ },
+  he: { id: 'he', C: require('../../js/he.js'), name: 'HE', pre: 'he-', bad: /HE, HE|undefined|\[object/ } };
 let SB = SUBS.re, REC = SB.C;           // the subject being walked: RE and Science share one player
 const useSub = id => { SB = SUBS[id]; REC = SB.C; };
 const rstate = () => S.page.evaluate(() => ({ q: window.__q, a: window.__answer }));
@@ -630,8 +631,8 @@ async function reAct(name, k, q, mode, look) {
     if (mode === 'wrong') {
       await p.waitForSelector('.verdict', { visible: true, timeout: 5000 });
       must((await rgood()) === 'bad', `${name}: a wrong box was marked the wrong way (it said Yes)`);
-      must((await txt('.verdict')) === `${n - 1} of ${n} are right.`, `${name}: the tally says "${await txt('.verdict')}"`);
-      must((await txt('#next')) === 'Try the other one again', `${name}: the button says "${await txt('#next')}"`);
+      must((await txt('.verdict')) === (n === 1 ? 'None are right yet.' : `${n - 1} of ${n} ${n === 2 ? 'is' : 'are'} right.`), `${name}: the tally says "${await txt('.verdict')}"`);
+      must((await txt('#next')) === (n === 1 ? 'Try it again' : 'Try the other one again'), `${name}: the button says "${await txt('#next')}"`);
       await shot('-tally'); await tap('#next'); await sleep(80);
       must((await txt('.rn')) === '1 of 1' && (await p.$$eval('.bin.no[disabled]', e => e.length)) === 1, `${name}: the wrong one did not come back with her box crossed out`);
       await shot('-again'); const st = await rstate(); await tap(`.bin[data-b="${st.a}"]`);
@@ -668,7 +669,7 @@ async function reQuiz(T, L, mode, look) {
       await tap('#stuck'); await sleep(60);
       const gone = await p.$$eval('#opts .opt.no[disabled]', e => e.map(x => +x.dataset.v));
       must(gone.length === 1 && gone[0] !== a && (await rhelp()) === 2, `${name}: Stuck did not cross out one wrong answer and show two steps`);
-      if (mode === 'helpall') { const kind = /^read:/.test(q.f || '') ? q.f : 'card'; if (!S.helpSeen.has(kind)) { S.helpSeen.add(kind); await stop(`${name}-stuck-${kind.replace(':', '-')}`, { noScroll: true, shot: look }); } else await stop(`${name}-stuck-q${i + 1}`, { noScroll: true, shot: false }); }
+      if (mode === 'helpall') { const kind = /^read:/.test(q.f || '') ? q.f : SB.id === 'he' ? 'he:' + (await p.$$eval('#help li', e => (e[1] || {}).textContent || '')) : 'card'; if (!S.helpSeen.has(kind)) { S.helpSeen.add(kind); await stop(`${name}-stuck-${kind.replace(':', '-')}`, { noScroll: true, shot: look }); } else await stop(`${name}-stuck-q${i + 1}`, { noScroll: true, shot: false }); }
       else await stop(`${name}-stuck`, { noScroll: true, shot: look });
     }
     if (mode === 'wrong' && i % 2 === 0) pick = (a + 1) % opts.length;
@@ -714,7 +715,7 @@ async function re(first) {
     if (!L.mix && L.stages.indexOf('see') >= 0) {
       await section(`${SB.pre}${L.id}-see`, () => reSee(T, L, look));
       await section(`${SB.pre}${L.id}-try`, () => reTry(T, L, mode, look));
-      if (mode === 'wrong' && (first || (SB.id === 'french' && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
+      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
     }
     await section(`${SB.pre}${L.id}-quiz`, async () => {
       must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `${SB.name} ${L.id}: a clean quiz did not score full marks`);
@@ -726,6 +727,13 @@ async function re(first) {
     await reQuiz(T, L, 'helpall', true);
     const kinds = ['date', 'name', 'birthday', 'age', 'bag', 'pets'].filter(k => !S.helpSeen.has('read:' + k));
     must(!kinds.length, `the Messages test did not show every kind of reading question with its help (missing: ${kinds.join(', ')})`);
+  });
+  if (SB.id === 'he' && S.tag === '375x667') await section('he-quiz-help', async () => {   // HE: Stuck opened on every kind of question on the small phone
+    S.helpSeen = new Set(); const want = [REC.HELP.quiz[1]].concat(Object.values(REC.DATA.qhelp)).map(x => 'he:' + x);
+    for (const T of REC.TOPICS) for (const L of T.lessons.filter(x => x.mix || x.quizOnly).concat(T.lessons.filter(x => !x.mix && !x.quizOnly))) {   // the mixed quizzes first, then each lesson quiz until every kind has been seen
+      if (want.every(k => S.helpSeen.has(k))) break; await reQuiz(T, L, 'helpall', true); }
+    const miss = want.filter(k => !S.helpSeen.has(k));
+    must(!miss.length, `HE: Stuck was not seen on every kind of question (missing: ${miss.join(' | ')})`);
   });
   await section(SB.pre + 'stars', async () => {
     const T = REC.TOPICS[0], L = T.lessons[1], M = T.lessons[T.lessons.length - 1];
@@ -795,6 +803,10 @@ async function walk(browser, w, h, first) {
   if (process.env.ONLY === 'french') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     useSub('french'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
+  }
+  if (process.env.ONLY === 'he') {
+    const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
+    useSub('he'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
   }
   if (process.env.ONLY === 'times') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);

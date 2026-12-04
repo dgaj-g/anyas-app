@@ -8,13 +8,25 @@
   const STUCK = '<button class="btn soft small" id="stuck" type="button">Stuck? Show me</button>';
   const LETTERS = 'ABCDEFGH';
   /* A picture: 'ghs:<name>' is a hazard symbol, 'dg:<name>' a science diagram, anything else an emoji. alt is empty so a picture never says its own answer. */
-  const PIC = /^(ghs|dg):([a-z0-9-]+)$/;
+  const PIC = /^(ghs|dg|he):([a-z0-9-]+)$/;
+  /* HE: 'he:pie' is the Eatwell pie drawn here from HE.PIE (no slice size is ever shown as a number); 'he:pie-N' greys every slice but N and marks it "?". Other he: pictures are ARASAAC pictograms. */
+  const pieSrc = ask => { const G = (window.HE && window.HE.PIE) || [], cx = 300, cy = 215, R = 150; let a = -90 - (G.length ? G[0].share : 0) * 3.6, out = '';
+    const pt = (deg, r) => [cx + r * Math.cos(deg * Math.PI / 180), cy + r * Math.sin(deg * Math.PI / 180)];
+    /* drawn clockwise in her sheet's order: fruit and veg (ending at the top), starchy, oils, dairy, proteins */
+    [0, 1, 4, 3, 2].filter(i => G[i]).forEach(i => { const g = G[i], b = a + g.share * 3.6, [x1, y1] = pt(a, R), [x2, y2] = pt(b, R), mid = (a + b) / 2;
+      out += `<path d="M${cx} ${cy}L${x1.toFixed(1)} ${y1.toFixed(1)}A${R} ${R} 0 ${g.share > 50 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}Z" fill="${ask < 0 || ask === i ? g.colour : '#e3e0ea'}" stroke="#fff" stroke-width="4"/>`;
+      if (ask === i) { const big = g.share > 20, [tx2, ty2] = pt(mid, big ? R * .58 : R + 40), [lx, ly] = pt(mid, R * .8);
+        if (!big) out += `<line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${tx2.toFixed(1)}" y2="${ty2.toFixed(1)}" stroke="#2a1150" stroke-width="3"/>`;
+        out += `<circle cx="${tx2.toFixed(1)}" cy="${ty2.toFixed(1)}" r="26" fill="#2a1150"/><text x="${tx2.toFixed(1)}" y="${(ty2 + 11).toFixed(1)}" text-anchor="middle" font-family="Quicksand,sans-serif" font-weight="700" font-size="32" fill="#fff">?</text>`; }
+      a = b; });
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 430">${out}</svg>`); };
+  const picSrc = m => m[1] === 'he' ? (/^pie(-[0-4])?$/.test(m[2]) ? pieSrc(m[2] === 'pie' ? -1 : +m[2].slice(4)) : `img/he/${m[2]}.png`) : `img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg`;
   /* French text: a hyphenated word (dix-sept) never breaks at its hyphen. RE and Science text is only escaped. */
   const FRE = SUBJECT === 'french', tx = s => FRE ? esc(s || '').replace(/“([^”]+)”/g, '“<span lang="fr">$1</span>”').replace(/([^\s“”<>?.,!]+-[^\s“”<>?.,!]+)/g, '<span class="nw">$1</span>') : esc(s || '');
-  const art = (p, cls) => { const m = PIC.exec(p || ''); return m ? `<img class="${cls}${m[1] === 'ghs' ? ' ghs' : ''}" src="img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg" alt="" draggable="false">` : tx(p || ''); };
+  const art = (p, cls) => { const m = PIC.exec(p || ''); return m ? `<img class="${cls}${m[1] === 'ghs' ? ' ghs' : ''}" src="${picSrc(m)}" alt="" draggable="false">` : tx(p || ''); };
   const isArt = p => PIC.test(p || '');
   /* a picture on its white plate: a hazard symbol keeps its size; a diagram's plate takes the room the screen has free */
-  const plate = p => `<span class="splate ${/^ghs:/.test(p) ? 'gh' : 'dg'}">${art(p, 'sfig')}</span>`;
+  const plate = p => `<span class="splate ${/^ghs:/.test(p) || (/^he:/.test(p) && !/^he:pie/.test(p)) ? 'gh' : 'dg'}">${art(p, 'sfig')}</span>`;
 
   function runner() { const me = kit.begin(); return { me, live: () => kit.live(me), stop: kit.stopAll }; }
   /* for the walk gate: what is on the screen, and what the right move is */
@@ -63,7 +75,7 @@
     function end() {
       ctx.done('see');
       const ui = frame(host, RE.SAY.seeEnd, `Card ${n} of ${n}`, dots(Array(n).fill(true), -1, n),
-        `<div class="repack" aria-hidden="true">${cards.map((c, k) => `<span style="--i:${k}">${/^dg:/.test(c.pic || '') ? esc((RE.topic && RE.topic(ctx.topic) || {}).icon || '') : art(c.pic, '')}</span>`).join('')}</div>`);
+        `<div class="repack" aria-hidden="true">${cards.map((c, k) => `<span style="--i:${k}">${/^(dg|he):/.test(c.pic || '') ? esc((RE.topic && RE.topic(ctx.topic) || {}).icon || '') : art(c.pic, '')}</span>`).join('')}</div>`);
       ui.ctl.innerHTML = `<div class="stack"><a class="btn go" href="${ctx.base}/try">Go to Try it</a><button class="btn soft" id="again" type="button">Do this again</button></div>`;
       hook(ctx, L, 'see', { i: n, n, done: true }); want(null);
       FX.chime('win'); FX.at(ui.pic, 34);
@@ -203,7 +215,7 @@
         fails++; wrong.forEach(i => { tried[i].push(given[i]); given[i] = null; });   // the box she tried is crossed out when it comes round again
         const ui = head(act, `<div class="reitem" id="item"><p class="rbig">${right} of ${n}</p><div class="retally" role="img" aria-label="${right} right, ${wrong.length} wrong">${res.map(ok => `<i class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✗'}</i>`).join('')}</div></div>`);
         ui.ctl.innerHTML = `<p class="verdict bad">${right ? `${right} of ${n} ${are(right)} right.` : 'None are right yet.'}</p>
-          <button class="btn go" id="next" type="button">${wrong.length === 1 ? 'Try the other one again' : right ? `Try the other ${wrong.length} again` : 'Try them again'}</button>`;
+          <button class="btn go" id="next" type="button">${wrong.length === 1 ? (right ? 'Try the other one again' : 'Try it again') : right ? `Try the other ${wrong.length} again` : 'Try them again'}</button>`;
         tell(act, { marks: true, wrong: wrong.length }); want(null);
         FX.chime('wrong'); reshake(ui.pic.querySelector('#item'));
         ui.ctl.querySelector('#next').onclick = () => { if (!R.live()) return; queue = wrong; qi = 0; show(); };
@@ -273,4 +285,5 @@
   window.REPlay = makePlay(window.RE, 're');
   if (window.SCI) window.SCIPlay = makePlay(window.SCI, 'science');
   if (window.FR) window.FRPlay = makePlay(window.FR, 'french');
+  if (window.HE) window.HEPlay = makePlay(window.HE, 'he');
 })();
