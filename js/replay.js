@@ -21,8 +21,9 @@
       a = b; });
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 430">${out}</svg>`); };
   const picSrc = m => m[1] === 'he' ? (/^pie(-[0-4])?$/.test(m[2]) ? pieSrc(m[2] === 'pie' ? -1 : +m[2].slice(4)) : `img/he/${m[2]}.png`) : `img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg`;
-  /* French and Irish: words in “…” are marked as that language, and a hyphenated word (dix-sept, t-ainm) never breaks at its hyphen. RE and Science text is only escaped. */
-  const LANG = { french: 'fr', irish: 'ga' }[SUBJECT] || '';
+  /* French, Irish and Spanish: words in “…” are marked as that language, and a hyphenated word (dix-sept, t-ainm) never breaks at its hyphen. RE and Science text is only escaped. */
+  const LANG = { french: 'fr', irish: 'ga', spanish: 'es' }[SUBJECT] || '';
+  const KEYS = RE.KEYS || ['á', 'é', 'í', 'ó', 'ú'], TONGUE = RE.NAME || 'Irish';   // the accent buttons and the language's name for Spell it
   const tx = s => LANG ? esc(s || '').replace(/“([^”]+)”/g, `“<span lang="${LANG}">$1</span>”`).replace(/([^\s“”<>?.,!]+-[^\s“”<>?.,!]+)/g, '<span class="nw">$1</span>') : esc(s || '');
   const art = (p, cls) => { const m = PIC.exec(p || ''); return m ? `<img class="${cls}${m[1] === 'ghs' ? ' ghs' : ''}" src="${picSrc(m)}" alt="" draggable="false">` : tx(p || ''); };
   const isArt = p => PIC.test(p || '');
@@ -228,17 +229,17 @@
       }
       show();
     }
-    /* Spell it: she types the Irish, one at a time. Fada buttons put á é í ó ú where the cursor is. No marks until the last one is typed.
+    /* Spell it: she types the Irish or Spanish, one at a time. Accent buttons (á é í ó ú, and ñ for Spanish) put the letter where the cursor is. No marks until the last one is typed.
        A wrong one comes round again with what she typed crossed out. "Stuck? Show me" puts the first letters in the box. */
     function spell(act) {
       const n = act.items.length, given = Array(n).fill(''), last = Array(n).fill('');
       let queue = act.items.map((x, i) => i), qi = 0, fails = 0, open = false;
       function show() {
         const idx = queue[qi], it = act.items[idx], start = it.hint.split('_')[0];
-        const ui = head(act, `<div class="reitem" id="item"><span class="rn">${qi + 1} of ${queue.length}</span><p class="rtext">${tx(it.text)}</p>${last[idx] ? `<p class="sub">You typed <s lang="ga">${esc(last[idx])}</s>. Try again.</p>` : ''}</div>`);
+        const ui = head(act, `<div class="reitem" id="item"><span class="rn">${qi + 1} of ${queue.length}</span><p class="rtext">${tx(it.text)}</p>${last[idx] ? `<p class="sub">You typed <s lang="${LANG}">${esc(last[idx])}</s>. Try again.</p>` : ''}</div>`);
         ui.ctl.innerHTML = `<div class="help" id="help" hidden></div>
-          <input class="spellin" id="spellin" type="text" lang="ga" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the Irish here" value="${esc(given[idx])}">
-          <div class="fadas" id="fadas">${['á', 'é', 'í', 'ó', 'ú'].map(f => `<button class="btn soft small fada" type="button" data-f="${f}" aria-label="Put in ${f}">${f}</button>`).join('')}</div>
+          <input class="spellin" id="spellin" type="text" lang="${LANG}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the ${TONGUE} here" value="${esc(given[idx])}">
+          <div class="fadas" id="fadas" style="grid-template-columns: repeat(${KEYS.length}, minmax(0, 1fr))">${KEYS.map(f => `<button class="btn soft small fada" type="button" data-f="${f}" aria-label="Put in ${f}">${f}</button>`).join('')}</div>
           <button class="btn go" id="ok" type="button" disabled>${qi + 1 < queue.length ? 'Next' : 'Check my spellings'}</button>
           <div class="duo"><button class="btn soft small" id="undo" type="button"${qi ? '' : ' hidden'}>Go back one</button>${STUCK}</div>`;
         const box = ui.ctl.querySelector('#spellin'), ok = ui.ctl.querySelector('#ok');
@@ -271,7 +272,7 @@
         ui.ctl.querySelector('#next').onclick = () => { if (!R.live()) return; queue = wrong; qi = 0; show(); };
       }
       function finish() {
-        won(head(act, `<ul class="redone">${act.items.map(it => `<li>${tx(it.text)} <b lang="ga">${esc(it.right)}</b></li>`).join('')}</ul>`), act, 'Every spelling is right.');
+        won(head(act, `<ul class="redone">${act.items.map(it => `<li>${tx(it.text)} <b lang="${LANG}">${esc(it.right)}</b></li>`).join('')}</ul>`), act, 'Every spelling is right.');
       }
       show();
     }
@@ -335,4 +336,5 @@
   if (window.FR) window.FRPlay = makePlay(window.FR, 'french');
   if (window.HE) window.HEPlay = makePlay(window.HE, 'he');
   if (window.GA) window.GAPlay = makePlay(window.GA, 'irish');
+  if (window.ES) window.ESPlay = makePlay(window.ES, 'spanish');
 })();

@@ -63,13 +63,18 @@
   var GA_TOPICS = { seomra: 'Items in the classroom', orduithe: 'Classroom orders', beannachtai: 'Greetings', frasai: 'Useful Irish for the classroom', uimhreacha: 'Numbers 1 to 100', am: 'Cén t-am é?', litriu: 'Spelling' };
   var GA_ORDER = { seomra: 2500, orduithe: 2600, beannachtai: 2700, frasai: 2800, uimhreacha: 2900, am: 3000, litriu: 3100 };
   function isGA(a) { return !!a && a.subject === 'irish'; }
-  function groupKey(a) { return isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : isHE(a) ? 'he:' + a.topic + ':' + a.lesson : isGA(a) ? 'ga:' + a.topic + ':' + a.lesson : a.lesson; }
+  /* Spanish lesson ids are grouped under their own key too */
+  var ES_TOPICS = { saludos: 'Greetings', persona: 'What sort of person are you?', pasion: 'My passion and my family', numeros: 'Numbers 1 to 31', edad: 'Months, age and birthday', mascotas: 'Pets and colours', alfabeto: 'The alphabet', ortografia: 'Spelling' };
+  var ES_ORDER = { saludos: 3300, persona: 3400, pasion: 3500, numeros: 3600, edad: 3700, mascotas: 3800, alfabeto: 3900, ortografia: 4000 };
+  function isES(a) { return !!a && a.subject === 'spanish'; }
+  function groupKey(a) { return isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : isHE(a) ? 'he:' + a.topic + ':' + a.lesson : isGA(a) ? 'ga:' + a.topic + ':' + a.lesson : isES(a) ? 'es:' + a.topic + ':' + a.lesson : a.lesson; }
   function slipLabel(d, a) {
     if (isRE(a)) return 'RE: ' + (d.lessonTitle || a.lessonTitle || 'a religion question');
     if (isSCI(a)) return 'Science: ' + (d.lessonTitle || a.lessonTitle || 'a science question');
     if (isFR(a)) return 'French: ' + (d.lessonTitle || a.lessonTitle || 'a French question');
     if (isHE(a)) return 'HE: ' + (d.lessonTitle || a.lessonTitle || 'an HE question');
     if (isGA(a)) return 'Irish: ' + (d.lessonTitle || a.lessonTitle || 'an Irish question');
+    if (isES(a)) return 'Spanish: ' + (d.lessonTitle || a.lessonTitle || 'a Spanish question');
     if (d.topic === 'minus' || (!d.topic && isMinus(a))) return MINUS_SLIPS[d.slip] || 'Something else';
     if (d.topic === 'times' || isTimes(a)) {
       if (d.slip === 'added' && BOX_ADD[d.kind]) return MINUS_SLIPS.added;
@@ -84,6 +89,7 @@
     if (isFR(a)) return 'French, ' + (FR_TOPICS[a.topic] || 'French') + ': ' + t;
     if (isHE(a)) return 'HE, ' + (HE_TOPICS[a.topic] || 'HE') + ': ' + t;
     if (isGA(a)) return 'Irish, ' + (GA_TOPICS[a.topic] || 'Irish') + ': ' + t;
+    if (isES(a)) return 'Spanish, ' + (ES_TOPICS[a.topic] || 'Spanish') + ': ' + t;
     return isTimes(a) ? 'Times and divide: ' + t : isMinus(a) ? 'Minus numbers: ' + t : (a.lesson === 'mixed' ? 'Angles: ' + t : t);
   }
   function show(v) { return typeof v === 'number' && v < 0 ? '−' + Math.abs(v) : v; }
@@ -203,6 +209,8 @@
     if (he) return (HE_ORDER[he[1]] || 2400) + (he[2] === 'mix' ? 50 : parseInt(he[2], 10));
     var ga = /^ga:([a-z]+):[a-z]*?(\d+|mix)$/.exec(l);
     if (ga) return (GA_ORDER[ga[1]] || 3200) + (ga[2] === 'mix' ? 50 : parseInt(ga[2], 10));
+    var es = /^es:([a-z]+):[a-z]*?(\d+|mix)$/.exec(l);
+    if (es) return (ES_ORDER[es[1]] || 4100) + (es[2] === 'mix' ? 50 : parseInt(es[2], 10));
     if (l === 'plan') return 3.5;
     if (l === 'mixed') return 50;
     if (/^m\d+$/.test(l)) return 100 + parseInt(l.slice(1), 10);
