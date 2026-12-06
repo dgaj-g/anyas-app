@@ -21,8 +21,9 @@
       a = b; });
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 430">${out}</svg>`); };
   const picSrc = m => m[1] === 'he' ? (/^pie(-[0-4])?$/.test(m[2]) ? pieSrc(m[2] === 'pie' ? -1 : +m[2].slice(4)) : `img/he/${m[2]}.png`) : `img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg`;
-  /* French text: a hyphenated word (dix-sept) never breaks at its hyphen. RE and Science text is only escaped. */
-  const FRE = SUBJECT === 'french', tx = s => FRE ? esc(s || '').replace(/“([^”]+)”/g, '“<span lang="fr">$1</span>”').replace(/([^\s“”<>?.,!]+-[^\s“”<>?.,!]+)/g, '<span class="nw">$1</span>') : esc(s || '');
+  /* French and Irish: words in “…” are marked as that language, and a hyphenated word (dix-sept, t-ainm) never breaks at its hyphen. RE and Science text is only escaped. */
+  const LANG = { french: 'fr', irish: 'ga' }[SUBJECT] || '';
+  const tx = s => LANG ? esc(s || '').replace(/“([^”]+)”/g, `“<span lang="${LANG}">$1</span>”`).replace(/([^\s“”<>?.,!]+-[^\s“”<>?.,!]+)/g, '<span class="nw">$1</span>') : esc(s || '');
   const art = (p, cls) => { const m = PIC.exec(p || ''); return m ? `<img class="${cls}${m[1] === 'ghs' ? ' ghs' : ''}" src="${picSrc(m)}" alt="" draggable="false">` : tx(p || ''); };
   const isArt = p => PIC.test(p || '');
   /* a picture on its white plate: a hazard symbol keeps its size; a diagram's plate takes the room the screen has free */
@@ -55,7 +56,7 @@
       const c = cards[i]; let turned = false;
       const ui = frame(host, RE.SAY.front, `Card ${i + 1} of ${n}`, dots(Array(i).fill(true), i, n),
         `<div class="recard" id="card" role="button" tabindex="0" aria-label="Turn the card over">
-          <div class="face cfront">${c.note ? `<p class="frnote" lang="fr">${tx(c.note)}</p>` : c.qpic ? plate(c.qpic) : '<i class="qm" aria-hidden="true">?</i>'}<span class="rq">${tx(c.q)}</span></div>
+          <div class="face cfront">${c.note ? `<p class="frnote" lang="${LANG}">${tx(c.note)}</p>` : c.qpic ? plate(c.qpic) : '<i class="qm" aria-hidden="true">?</i>'}<span class="rq">${tx(c.q)}</span></div>
           <div class="face cback" aria-hidden="true">${isArt(c.pic) ? plate(c.pic) : `<span class="repic" aria-hidden="true">${esc(c.pic || '')}</span>`}<span class="ra">${tx(c.a)}</span>${c.hook ? `<span class="rhook">${tx(c.hook)}</span>` : ''}</div></div>`);
       ui.ctl.innerHTML = `<div class="help" id="help" hidden></div><button class="btn go" id="next" type="button" hidden>Next</button>${STUCK}`;
       const card = ui.pic.querySelector('#card'), next = ui.ctl.querySelector('#next'), stuck = ui.ctl.querySelector('#stuck'), help = ui.ctl.querySelector('#help');
@@ -189,7 +190,7 @@
     function place(act) {
       const gap = act.kind === 'gap', n = act.items.length, given = Array(n).fill(null), tried = act.items.map(() => []);
       let queue = act.items.map((x, i) => i), qi = 0, fails = 0, open = false;
-      const textOf = (it, word) => gap ? tx(it.text).replace('___', word == null ? '<b class="blank"></b>' : `<b class="blank yes">${tx(word)}</b>`) : tx(it.text);
+      const textOf = (it, word) => gap ? tx(it.text).replace(word != null && /[.?!…]$/.test(word) ? '___.' : '___', word == null ? '<b class="blank"></b>' : `<b class="blank yes">${tx(word)}</b>`) : tx(it.text);   /* a filled answer that ends in its own stop or question mark takes the place of the line's full stop */
       const cols = bins => 'n' + bins.length + (bins.length === 3 && bins.some(b => b.length > 10) ? ' tall' : '');
       function show() {
         const idx = queue[qi], it = act.items[idx];
@@ -227,7 +228,54 @@
       }
       show();
     }
-    function play() { const act = acts[a]; (act.kind === 'order' ? order : act.kind === 'match' ? match : place)(act); }
+    /* Spell it: she types the Irish, one at a time. Fada buttons put á é í ó ú where the cursor is. No marks until the last one is typed.
+       A wrong one comes round again with what she typed crossed out. "Stuck? Show me" puts the first letters in the box. */
+    function spell(act) {
+      const n = act.items.length, given = Array(n).fill(''), last = Array(n).fill('');
+      let queue = act.items.map((x, i) => i), qi = 0, fails = 0, open = false;
+      function show() {
+        const idx = queue[qi], it = act.items[idx], start = it.hint.split('_')[0];
+        const ui = head(act, `<div class="reitem" id="item"><span class="rn">${qi + 1} of ${queue.length}</span><p class="rtext">${tx(it.text)}</p>${last[idx] ? `<p class="sub">You typed <s lang="ga">${esc(last[idx])}</s>. Try again.</p>` : ''}</div>`);
+        ui.ctl.innerHTML = `<div class="help" id="help" hidden></div>
+          <input class="spellin" id="spellin" type="text" lang="ga" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the Irish here" value="${esc(given[idx])}">
+          <div class="fadas" id="fadas">${['á', 'é', 'í', 'ó', 'ú'].map(f => `<button class="btn soft small fada" type="button" data-f="${f}" aria-label="Put in ${f}">${f}</button>`).join('')}</div>
+          <button class="btn go" id="ok" type="button" disabled>${qi + 1 < queue.length ? 'Next' : 'Check my spellings'}</button>
+          <div class="duo"><button class="btn soft small" id="undo" type="button"${qi ? '' : ' hidden'}>Go back one</button>${STUCK}</div>`;
+        const box = ui.ctl.querySelector('#spellin'), ok = ui.ctl.querySelector('#ok');
+        const showStart = () => { if (!norm(box.value)) box.value = start; box.focus(); box.setSelectionRange(box.value.length, box.value.length); sync(); };
+        const sync = () => { ok.disabled = !box.value.trim(); };
+        const go = () => { if (ok.disabled || !R.live()) return; given[idx] = box.value; FX.chime('place'); qi++; if (qi < queue.length) show(); else marks(); };
+        if (open || fails >= 2) { openHelp(ui, helpFor(act)); showStart(); }
+        tell(act, { item: qi, items: queue.length }); want(it.right);
+        box.oninput = sync; box.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+        ui.ctl.onclick = e => {
+          const b = e.target.closest('button'); if (!b || !R.live()) return;
+          if (b.id === 'stuck') { open = true; openHelp(ui, helpFor(act)); return showStart(); }
+          if (b.id === 'undo') { if (qi) { given[idx] = box.value; qi--; FX.chime('tap'); show(); } return; }
+          if (b.dataset.f) { const a0 = box.selectionStart == null ? box.value.length : box.selectionStart, a1 = box.selectionEnd == null ? a0 : box.selectionEnd;
+            box.value = box.value.slice(0, a0) + b.dataset.f + box.value.slice(a1); box.focus(); box.setSelectionRange(a0 + 1, a0 + 1); FX.chime('tap'); return sync(); }
+          if (b.id === 'ok') go();
+        };
+        sync(); if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) box.focus();
+      }
+      const norm = v => (v || '').trim();
+      function marks() {
+        const res = RE.mark(act, given), wrong = queue.filter(i => !res[i]), right = n - wrong.length;
+        if (!wrong.length) return finish();
+        fails++; wrong.forEach(i => { last[i] = given[i]; given[i] = ''; });
+        const ui = head(act, `<div class="reitem" id="item"><p class="rbig">${right} of ${n}</p><div class="retally" role="img" aria-label="${right} right, ${wrong.length} wrong">${res.map(ok => `<i class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✗'}</i>`).join('')}</div></div>`);
+        ui.ctl.innerHTML = `<p class="verdict bad">${right ? `${right} of ${n} ${are(right)} right.` : 'None are right yet.'}</p>
+          <button class="btn go" id="next" type="button">${wrong.length === 1 ? (right ? 'Try the other one again' : 'Try it again') : right ? `Try the other ${wrong.length} again` : 'Try them again'}</button>`;
+        tell(act, { marks: true, wrong: wrong.length }); want(null);
+        FX.chime('wrong'); reshake(ui.pic.querySelector('#item'));
+        ui.ctl.querySelector('#next').onclick = () => { if (!R.live()) return; queue = wrong; qi = 0; show(); };
+      }
+      function finish() {
+        won(head(act, `<ul class="redone">${act.items.map(it => `<li>${tx(it.text)} <b lang="ga">${esc(it.right)}</b></li>`).join('')}</ul>`), act, 'Every spelling is right.');
+      }
+      show();
+    }
+    function play() { const act = acts[a]; (act.kind === 'order' ? order : act.kind === 'match' ? match : act.kind === 'spell' ? spell : place)(act); }
     play();
     return R.stop;
   }
@@ -239,7 +287,7 @@
       const q = qs[i], t0 = Date.now(), label = `Question ${i + 1} of ${n}`; let helped = false, over = false;
       host.className = 'sheet';
       host.innerHTML = `<div class="qhead"><div class="count" id="count"><span>${label}</span>${dots(marks, i, n)}</div></div>
-        <div class="split resplit"><div><div class="reask${q.text ? ' read' : q.pic ? ' haspic' : ''}" id="pic">${q.text ? `<p class="frnote" lang="fr"><b>Read this</b>${tx(q.text)}</p>` : q.pic ? plate(q.pic) : '<i class="qm" aria-hidden="true">?</i>'}<p class="job" id="job">${tx(q.prompt)}</p></div></div>
+        <div class="split resplit"><div><div class="reask${q.text ? ' read' : q.pic ? ' haspic' : ''}" id="pic">${q.text ? `<p class="frnote" lang="${LANG}"><b>Read this</b>${tx(q.text)}</p>` : q.pic ? plate(q.pic) : '<i class="qm" aria-hidden="true">?</i>'}<p class="job" id="job">${tx(q.prompt)}</p></div></div>
         <div id="ctl"><div class="stack${q.text || (q.pic && q.options.every(o => o.length <= 26)) ? ' two' : ''}" id="opts">${q.options.map((o, k) => `<button class="btn soft opt words" type="button" data-v="${k}">${tx(o)}</button>`).join('')}</div>
           <div class="help" id="help" hidden></div>${STUCK}</div></div>`;
       window.scrollTo(0, 0);
@@ -260,7 +308,7 @@
         over = true;
         const given = +b.dataset.v, right = given === q.answer; marks.push(right);
         detail.push({ n: i + 1, kind: SUBJECT, topic: ctx.topic, lesson: q.lesson, lessonTitle: q.lessonTitle, prompt: asked, given: q.options[given], correct: q.options[q.answer], right, slip: right ? '' : SUBJECT, ms: Date.now() - t0, helped });
-        if (!right) review.push(`<li class="n"><span class="m">${i + 1}</span><div>${q.text ? `<i lang="fr">${tx(q.text)}</i><br>` : ''}${tx(q.prompt)}<small>You said: ${tx(q.options[given])}<br>The answer: ${tx(q.options[q.answer])}</small></div></li>`);
+        if (!right) review.push(`<li class="n"><span class="m">${i + 1}</span><div>${q.text ? `<i lang="${LANG}">${tx(q.text)}</i><br>` : ''}${tx(q.prompt)}<small>You said: ${tx(q.options[given])}<br>The answer: ${tx(q.options[q.answer])}</small></div></li>`);
         ctl.querySelectorAll('.opt').forEach(o => {         // her answer and the right answer stay; the rest step aside
           const k = +o.dataset.v; o.disabled = false; o.classList.remove('no');
           if (k === q.answer) o.classList.add('yes'); else if (k === given) o.classList.add('no'); else o.hidden = true;
@@ -286,4 +334,5 @@
   if (window.SCI) window.SCIPlay = makePlay(window.SCI, 'science');
   if (window.FR) window.FRPlay = makePlay(window.FR, 'french');
   if (window.HE) window.HEPlay = makePlay(window.HE, 'he');
+  if (window.GA) window.GAPlay = makePlay(window.GA, 'irish');
 })();

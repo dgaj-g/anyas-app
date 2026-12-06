@@ -27,7 +27,10 @@
   const HEBOOK = {};
   HE.TOPICS.forEach(T => { HEBOOK[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => HE.lesson(T.id, id), stages: l => l.stages, num: l => l.num,
     run: (stage, host, L, ctx) => HEPlay[stage === 'try' ? 'tryIt' : stage](host, L, ctx) }; });
-  const BOOK = { maths: MATHS, science: SCIENCE, re: RELIGION, french: FRENCH, he: HEBOOK };
+  const IRISH = {};
+  GA.TOPICS.forEach(T => { IRISH[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => GA.lesson(T.id, id), stages: l => l.stages, num: l => l.num,
+    run: (stage, host, L, ctx) => GAPlay[stage === 'try' ? 'tryIt' : stage](host, L, ctx) }; });
+  const BOOK = { maths: MATHS, science: SCIENCE, re: RELIGION, french: FRENCH, he: HEBOOK, irish: IRISH };
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const topic = (sid, tid) => has(BOOK, sid) && has(BOOK[sid], tid) ? BOOK[sid][tid] : null;
   const subjectName = sid => SUBJECTS.find(x => x[0] === sid)[1];

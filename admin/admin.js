@@ -59,12 +59,17 @@
   var HE_TOPICS = { hyg: 'Hygiene and safety', equip: 'Equipment and the cooker', eat: 'The Eatwell Guide', aid: 'First aid', hexam: 'Exam practice' };
   var HE_ORDER = { hyg: 1900, equip: 2000, eat: 2100, aid: 2200, hexam: 2300 };
   function isHE(a) { return !!a && a.subject === 'he'; }
-  function groupKey(a) { return isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : isHE(a) ? 'he:' + a.topic + ':' + a.lesson : a.lesson; }
+  /* Irish lesson ids are grouped under their own key too */
+  var GA_TOPICS = { seomra: 'Items in the classroom', orduithe: 'Classroom orders', beannachtai: 'Greetings', frasai: 'Useful Irish for the classroom', uimhreacha: 'Numbers 1 to 100', am: 'Cén t-am é?', litriu: 'Spelling' };
+  var GA_ORDER = { seomra: 2500, orduithe: 2600, beannachtai: 2700, frasai: 2800, uimhreacha: 2900, am: 3000, litriu: 3100 };
+  function isGA(a) { return !!a && a.subject === 'irish'; }
+  function groupKey(a) { return isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : isHE(a) ? 'he:' + a.topic + ':' + a.lesson : isGA(a) ? 'ga:' + a.topic + ':' + a.lesson : a.lesson; }
   function slipLabel(d, a) {
     if (isRE(a)) return 'RE: ' + (d.lessonTitle || a.lessonTitle || 'a religion question');
     if (isSCI(a)) return 'Science: ' + (d.lessonTitle || a.lessonTitle || 'a science question');
     if (isFR(a)) return 'French: ' + (d.lessonTitle || a.lessonTitle || 'a French question');
     if (isHE(a)) return 'HE: ' + (d.lessonTitle || a.lessonTitle || 'an HE question');
+    if (isGA(a)) return 'Irish: ' + (d.lessonTitle || a.lessonTitle || 'an Irish question');
     if (d.topic === 'minus' || (!d.topic && isMinus(a))) return MINUS_SLIPS[d.slip] || 'Something else';
     if (d.topic === 'times' || isTimes(a)) {
       if (d.slip === 'added' && BOX_ADD[d.kind]) return MINUS_SLIPS.added;
@@ -78,6 +83,7 @@
     if (isSCI(a)) return 'Science, ' + (SCI_TOPICS[a.topic] || 'science') + ': ' + t;
     if (isFR(a)) return 'French, ' + (FR_TOPICS[a.topic] || 'French') + ': ' + t;
     if (isHE(a)) return 'HE, ' + (HE_TOPICS[a.topic] || 'HE') + ': ' + t;
+    if (isGA(a)) return 'Irish, ' + (GA_TOPICS[a.topic] || 'Irish') + ': ' + t;
     return isTimes(a) ? 'Times and divide: ' + t : isMinus(a) ? 'Minus numbers: ' + t : (a.lesson === 'mixed' ? 'Angles: ' + t : t);
   }
   function show(v) { return typeof v === 'number' && v < 0 ? '−' + Math.abs(v) : v; }
@@ -195,6 +201,8 @@
     if (fr) return (FR_ORDER[fr[1]] || 1800) + (fr[2] === 'mix' ? 50 : parseInt(fr[2], 10));
     var he = /^he:([a-z]+):[a-z]*?(\d+|mix)$/.exec(l);
     if (he) return (HE_ORDER[he[1]] || 2400) + (he[2] === 'mix' ? 50 : parseInt(he[2], 10));
+    var ga = /^ga:([a-z]+):[a-z]*?(\d+|mix)$/.exec(l);
+    if (ga) return (GA_ORDER[ga[1]] || 3200) + (ga[2] === 'mix' ? 50 : parseInt(ga[2], 10));
     if (l === 'plan') return 3.5;
     if (l === 'mixed') return 50;
     if (/^m\d+$/.test(l)) return 100 + parseInt(l.slice(1), 10);

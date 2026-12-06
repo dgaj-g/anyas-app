@@ -305,6 +305,7 @@ body.booting #app { visibility: hidden; }
   body:has(#help:not([hidden])) #strip { display: none; }
   .help { padding-top: 5px; padding-bottom: 5px; }
   #ctl:has(> #help:not([hidden])) .key { min-height: 44px; }
+  body:has(#help:not([hidden])) .reitem { padding-top: 6px; padding-bottom: 6px; gap: 4px; }   /* a long Irish line with the help open */
 }
 
 /* ---------- Minus numbers (version 4) ----------
@@ -603,3 +604,10 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
 .recard .frnote { font-size: clamp(16px, 4.4vw, 20px); }
 @media (max-height: 700px) and (max-width: 699px) { .reask.read { padding: 10px 12px; gap: 8px; min-height: 0; } .frnote { font-size: 17px; line-height: 1.35; padding: 10px 12px; } .reask.read .job { font-size: 18px; } .recard .frnote { font-size: 15px; } }
 @media (min-width: 700px) { .frnote { font-size: 28px; padding: 18px 22px; } .frnote b { font-size: 15px; } .recard .frnote { font-size: 22px; } }
+/* Irish: Spell it. The box is at least 16px so a phone never zooms in; the fada buttons sit in one row. */
+.spellin { width: 100%; box-sizing: border-box; min-height: 54px; padding: 10px 16px; border: 3px solid var(--line); border-radius: 16px; background: #fff; color: #2a1150; font: 700 22px/1.2 Quicksand, sans-serif; outline: none; }
+.spellin:focus { border-color: #a0467c; box-shadow: 0 0 0 3px rgba(160, 70, 124, .2); }
+.fadas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.fadas .fada { min-height: 48px; padding: 6px 0; font: 700 24px/1 Quicksand, sans-serif; text-transform: none; }
+.reitem s { color: #b3261e; text-decoration-thickness: 2px; }
+@media (min-width: 700px) { .spellin { font-size: 28px; min-height: 66px; } .fadas .fada { min-height: 58px; font-size: 28px; } }

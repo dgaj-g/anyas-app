@@ -52,7 +52,9 @@ function fitCheck(o) {            // runs inside the page
   all('.help .sum').forEach(el => { const r = el.getBoundingClientRect(), box = el.closest('.help').getBoundingClientRect();
     if (el.scrollWidth > el.clientWidth + 1 || r.right > box.right - 3 || r.height > parseFloat(getComputedStyle(el).fontSize) * 2.6) out.push('a help sum does not fit on one line: ' + el.textContent); });
   if (all('.help').some(h => /object Object|undefined|NaN/.test(h.textContent))) out.push('the help shows broken words');
-  let prose = 0; all('.job, .sub, .lead, .hello, .soon h1, .soon p, .keycard h1, .verdict, .rq, .ra, .rhook, .rtext').forEach(el => { prose += words(el.textContent) - [...el.querySelectorAll('[lang="fr"]')].reduce((n, f) => n + words(f.textContent), 0); }); /* the cap is on English words: French quoted on the screen is the thing being read */
+  all('button, .job, .sub, .verdict, h1, .lead, .rq, .ra, .rhook, .rtext, .redone li, .help li').forEach(el => { const t = el.textContent.replace(/\s+/g, ' ');
+    if (/[?!][”’\"]? ?\.|(?<![.…])\.[”’\"]? ?\.(?!\.)/.test(t)) out.push('a doubled full stop: ' + t.trim().slice(-40)); });
+  let prose = 0; all('.job, .sub, .lead, .hello, .soon h1, .soon p, .keycard h1, .verdict, .rq, .ra, .rhook, .rtext').forEach(el => { prose += words(el.textContent) - [...el.querySelectorAll('[lang="fr"], [lang="ga"]')].reduce((n, f) => n + words(f.textContent), 0); }); /* the cap is on English words: French quoted on the screen is the thing being read */
   if (!o.long && prose > 25) out.push('over 25 words of reading on one screen: ' + prose);
   return { out, prose };
 }
@@ -533,7 +535,8 @@ async function times(first) {
 const SUBS = { re: { id: 're', C: require('../../js/re.js'), name: 'RE', pre: 're-', bad: /RE, religion|undefined|\[object/ },
   science: { id: 'science', C: require('../../js/sci.js'), name: 'Science', pre: 'sci-', bad: /Science, science|undefined|\[object/ },
   french: { id: 'french', C: require('../../js/fr.js'), name: 'French', pre: 'fr-', bad: /French, French|undefined|\[object/ },
-  he: { id: 'he', C: require('../../js/he.js'), name: 'HE', pre: 'he-', bad: /HE, HE|undefined|\[object/ } };
+  he: { id: 'he', C: require('../../js/he.js'), name: 'HE', pre: 'he-', bad: /HE, HE|undefined|\[object/ },
+  irish: { id: 'irish', C: require('../../js/ga.js'), name: 'Irish', pre: 'ga-', bad: /Irish, Irish|undefined|\[object/ } };
 let SB = SUBS.re, REC = SB.C;           // the subject being walked: RE and Science share one player
 const useSub = id => { SB = SUBS[id]; REC = SB.C; };
 const rstate = () => S.page.evaluate(() => ({ q: window.__q, a: window.__answer }));
@@ -618,6 +621,36 @@ async function reAct(name, k, q, mode, look) {
       if (look) await shot('-joined');
     }
     await tap('#check'); must(await good(), `${name}: the right pairs were marked the wrong way`);
+  } else if (q.kind === 'spell') {
+    /* Irish Spell it: typed for real, one fada put in with its button, Enter used once, Go back one, Stuck shows the start, a wrong one comes back crossed out */
+    const n = q.items, wrongAt = mode === 'wrong' ? 0 : -1;
+    const typeIn = async (v, fadaBtn) => { await p.$eval('#spellin', e => { e.value = ''; e.dispatchEvent(new Event('input')); }); await p.focus('#spellin');
+      const f = fadaBtn ? [...v].findIndex(ch => /[áéíóú]/.test(ch)) : -1;
+      if (f < 0) await p.keyboard.type(v); else { await p.keyboard.type(v.slice(0, f)); await tap(`.fada[data-f="${v[f]}"]`); await p.keyboard.type(v.slice(f + 1)); }
+      must((await p.$eval('#spellin', e => e.value)) === v, `${name}: the box shows "${await p.$eval('#spellin', e => e.value)}", not "${v}"`); };
+    let usedFada = false;
+    for (let i = 0; i < n; i++) {
+      must((await txt('.rn')) === `${i + 1} of ${n}`, `${name}: the item count says "${await txt('.rn')}"`);
+      const box = await p.$eval('#spellin', e => ({ size: parseFloat(getComputedStyle(e).fontSize), ac: e.getAttribute('autocapitalize'), sc: e.getAttribute('spellcheck') }));
+      must(box.size >= 16 && box.ac === 'off' && box.sc === 'false', `${name}: the box would zoom or correct her spelling (${JSON.stringify(box)})`);
+      if (i === 0) { must(!(await p.$eval('#undo', e => !e.hidden)), `${name}: "Go back one" shows on the first one`); must(await p.$eval('#ok', e => e.disabled), `${name}: Next is open with nothing typed`); await shot(''); }
+      if (i === 1 && mode !== 'wrong') { const st0 = await rstate(); await tap('#stuck'); must((await rhelp()) === 3, `${name}: Stuck does not show three steps`);
+        const want0 = REC.hint(st0.a).split('_')[0]; must((await p.$eval('#spellin', e => e.value)) === want0, `${name}: Stuck did not put "${want0}" in the box`); await shot('-stuck'); }
+      if (i === 1) { await tap('#undo'); await sleep(60); must((await txt('.rn')) === `1 of ${n}`, `${name}: "Go back one" did not go back`); const s0 = await rstate(); await typeIn(wrongAt === 0 ? s0.a + 'x' : s0.a); await tap('#ok'); await sleep(40); }
+      const now = await rstate(), fada = !usedFada && i !== wrongAt && /[áéíóú]/.test(now.a);
+      await typeIn(i === wrongAt ? now.a + 'x' : now.a, fada); if (fada) usedFada = true;
+      if (i === n - 1) await p.keyboard.press('Enter'); else await tap('#ok'); await sleep(30);
+    }
+    if (mode === 'wrong') {
+      await p.waitForSelector('.verdict', { visible: true, timeout: 5000 });
+      must((await rgood()) === 'bad', `${name}: a wrong spelling was marked the wrong way (it said Yes)`);
+      must((await txt('.verdict')) === (n === 1 ? 'None are right yet.' : `${n - 1} of ${n} ${n === 2 ? 'is' : 'are'} right.`), `${name}: the tally says "${await txt('.verdict')}"`);
+      await shot('-tally'); await tap('#next'); await sleep(80);
+      const st = await rstate();
+      must((await txt('.rn')) === '1 of 1' && (await txt('.reitem s')) === st.a + 'x', `${name}: the wrong one did not come back with what she typed crossed out`);
+      await shot('-again'); await typeIn(st.a); await tap('#ok');
+    }
+    must(await good(), `${name}: the right spellings were marked the wrong way`);
   } else {
     const n = q.items; let wrongAt = mode === 'wrong' ? 0 : -1;
     for (let i = 0; i < n; i++) {
@@ -715,7 +748,7 @@ async function re(first) {
     if (!L.mix && L.stages.indexOf('see') >= 0) {
       await section(`${SB.pre}${L.id}-see`, () => reSee(T, L, look));
       await section(`${SB.pre}${L.id}-try`, () => reTry(T, L, mode, look));
-      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
+      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he' || SB.id === 'irish') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
     }
     await section(`${SB.pre}${L.id}-quiz`, async () => {
       must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `${SB.name} ${L.id}: a clean quiz did not score full marks`);
@@ -808,6 +841,10 @@ async function walk(browser, w, h, first) {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     useSub('he'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
   }
+  if (process.env.ONLY === 'irish') {
+    const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
+    useSub('irish'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
+  }
   if (process.env.ONLY === 'times') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     await times(first); await t.close(); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
@@ -876,6 +913,7 @@ async function controls(browser) {   // the checker must catch planted faults, o
     ['help step over 14 words', () => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li><span class="say">Add the two angles you can see together and then take that total away from 180 degrees.</span><b class="sum">65 + 40 = 105</b></li></ol>'; }],
     ['a help sum does not fit on one line', () => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li><span class="say">Add the two angles.</span><b class="sum">65 + 40 + 65 + 40 + 65 + 40 + 65 + 40 + 65 + 40 + 65 + 40 = 630</b></li></ol>'; }],
     ['the help shows broken words', () => { const h = document.querySelector('#help'); h.hidden = false; h.innerHTML = '<ol><li>[object Object]</li></ol>'; }],
+    ['a doubled full stop', () => { document.querySelector('#job').textContent = 'Find the angle marked x.<b></b>.'.replace('<b></b>', ''); }],
   ];
   let caught = 0;
   for (const [want, fn] of plant) {
