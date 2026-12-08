@@ -54,7 +54,7 @@ function fitCheck(o) {            // runs inside the page
   if (all('.help').some(h => /object Object|undefined|NaN/.test(h.textContent))) out.push('the help shows broken words');
   all('button, .job, .sub, .verdict, h1, .lead, .rq, .ra, .rhook, .rtext, .redone li, .help li').forEach(el => { const t = el.textContent.replace(/\s+/g, ' ');
     if (/[?!][”’\"]? ?\.|(?<![.…])\.[”’\"]? ?\.(?!\.)/.test(t)) out.push('a doubled full stop: ' + t.trim().slice(-40)); });
-  let prose = 0; all('.job, .sub, .lead, .hello, .soon h1, .soon p, .keycard h1, .verdict, .rq, .ra, .rhook, .rtext').forEach(el => { prose += words(el.textContent) - [...el.querySelectorAll('[lang="fr"], [lang="ga"], [lang="es"]')].reduce((n, f) => n + words(f.textContent), 0); }); /* the cap is on English words: French quoted on the screen is the thing being read */
+  let prose = 0; all('.job, .sub, .lead, .hello, .soon h1, .soon p, .keycard h1, .verdict, .rq, .ra, .rhook, .rtext').forEach(el => { prose += words(el.textContent) - [...el.querySelectorAll('[lang="fr"], [lang="ga"], [lang="es"], .para')].reduce((n, f) => n + words(f.textContent), 0); }); /* the cap is on English words: French quoted on the screen is the thing being read */
   if (!o.long && prose > 25) out.push('over 25 words of reading on one screen: ' + prose);
   return { out, prose };
 }
@@ -537,7 +537,8 @@ const SUBS = { re: { id: 're', C: require('../../js/re.js'), name: 'RE', pre: 'r
   french: { id: 'french', C: require('../../js/fr.js'), name: 'French', pre: 'fr-', bad: /French, French|undefined|\[object/ },
   he: { id: 'he', C: require('../../js/he.js'), name: 'HE', pre: 'he-', bad: /HE, HE|undefined|\[object/ },
   irish: { id: 'irish', C: require('../../js/ga.js'), name: 'Irish', pre: 'ga-', bad: /Irish, Irish|undefined|\[object/ },
-  spanish: { id: 'spanish', C: require('../../js/es.js'), name: 'Spanish', pre: 'es-', bad: /Spanish, Spanish|undefined|\[object/ } };
+  spanish: { id: 'spanish', C: require('../../js/es.js'), name: 'Spanish', pre: 'es-', bad: /Spanish, Spanish|undefined|\[object/ },
+  english: { id: 'english', C: require('../../js/en.js'), name: 'English', pre: 'en-', bad: /English, English|undefined|\[object|⟦|⟧/ } };
 let SB = SUBS.re, REC = SB.C;           // the subject being walked: RE and Science share one player
 const useSub = id => { SB = SUBS[id]; REC = SB.C; };
 const rstate = () => S.page.evaluate(() => ({ q: window.__q, a: window.__answer }));
@@ -563,7 +564,7 @@ async function reSee(T, L, look) {
     if (look && i < 2) await stop(`${name}-front-${i + 1}`, { noScroll: true });
     await tap('#card'); await sleep(look && i < 2 ? 620 : 60);
     must((await txt('#job')) === REC.SAY.back, `${name}: the back job line is "${await txt('#job')}"`);
-    must((await txt('.cback .ra')) === c.a, `${name}: card ${i + 1} does not answer "${c.a}"`);
+    must((await txt('.cback .ra')) === c.a.replace(/[⟦⟧]/g, ''), `${name}: card ${i + 1} does not answer "${c.a}"`);
     must(await p.$eval('#next', e => !e.hidden), `${name}: Next does not show after the card is turned`);
     await stop(`${name}-back-${i + 1}`, { noScroll: true, wait: look && i < 2 ? 260 : 30, shot: look && i < 2 }); await nwCheck(`${name} card ${i + 1}`);
     if (i === 0) { await tap('#card'); await sleep(80); must((await txt('#job')) === REC.SAY.front && await p.$eval('#next', e => !e.hidden), `${name}: the card does not turn back, or Next went away`); await tap('#card'); await sleep(80); }
@@ -750,7 +751,7 @@ async function re(first) {
     if (!L.mix && L.stages.indexOf('see') >= 0) {
       await section(`${SB.pre}${L.id}-see`, () => reSee(T, L, look));
       await section(`${SB.pre}${L.id}-try`, () => reTry(T, L, mode, look));
-      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he' || SB.id === 'irish' || SB.id === 'spanish') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
+      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he' || SB.id === 'irish' || SB.id === 'spanish' || SB.id === 'english') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
     }
     await section(`${SB.pre}${L.id}-quiz`, async () => {
       must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `${SB.name} ${L.id}: a clean quiz did not score full marks`);
@@ -814,13 +815,380 @@ async function dadRE(browser, w, h, name) {
     const T = REC.TOPICS[0], L = T.lessons[1], M = T.lessons[T.lessons.length - 1], n = REC.quizN(L), got = n - Math.ceil(n / 2);
     const p = await open(browser, w, h, appUrl('#k=test-dad')); await p.waitForFunction(() => /\/admin\//.test(location.pathname), { timeout: 8000 });
     await sleep(1500); const body = await p.evaluate(() => document.body.textContent);
-    [`${SB.name}, ${T.title}: ${T.lessons[0].title}`, `${SB.name}, ${T.title}: ${L.title}`, `${SB.name}, ${T.title}: ${M.title}`, `${SB.name}, ${REC.TOPICS[1].title}: ${REC.TOPICS[1].lessons[0].title}`,
-      `${SB.name}, ${REC.TOPICS[2].title}: ${REC.TOPICS[2].lessons[0].title}`, `${SB.name}: ${L.title}`].forEach(t => must(body.indexOf(t) >= 0, `Dad's page does not say "${t}"`));
+    [`${SB.name}, ${T.title}: ${T.lessons[0].title}`, `${SB.name}, ${T.title}: ${L.title}`, `${SB.name}, ${T.title}: ${M.title}`, ...REC.TOPICS.slice(1, 3).map(X => `${SB.name}, ${X.title}: ${X.lessons[0].title}`), `${SB.name}: ${L.title}`].concat(REC.TOPICS.length < 3 ? [`${SB.name}, ${T.title}: ${T.lessons[2].title}`] : []).forEach(t => must(body.indexOf(t) >= 0, `Dad's page does not say "${t}"`));
     must(!SB.bad.test(body), `Dad's page shows a broken ${SB.name} name`);
     await p.evaluate((t, sc) => { const b = [...document.querySelectorAll('.row-btn')].find(x => x.textContent.indexOf(t) >= 0 && x.textContent.indexOf(sc) >= 0); if (b) b.click(); }, `${SB.name}, ${T.title}: ${L.title}`, `${got} / ${n}`); await sleep(300);
     const shown = await p.evaluate(() => { const d = document.querySelector('.quiz div:not([hidden]) .qs'); return d ? d.innerText.replace(/\s+/g, ' ') : ''; });
     must(/Anya: [A-Za-z]/.test(shown) && /Answer: [A-Za-z]/.test(shown) && shown.indexOf(SB.name + ': ' + L.title) >= 0, `Dad's page: the wrong ${SB.name} quiz does not show her answers in words (${shown.slice(0, 160)})`);
     await stop('admin-' + SB.pre + 'open-' + name, { root: 'body', long: true });
+    await p.close();
+  });
+}
+
+/* ---------- English: Learn it by heart. Every game of each paragraph is played the way she would, with slips on purpose; then the four memory tests.
+   Everything is checked against en.js, which is made from her teacher's words, so a changed word fails here. ---------- */
+const EN_C = SUBS.english.C, EN_B = '#/english/learn', EN_LABEL = EN_C.TOPICS[0].labels;
+const EN_NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const enCap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const enFirst = x => x === 0 ? 'None were' : x === 1 ? '1 was' : `${x} were`;
+const qs = () => S.page.evaluate(() => JSON.stringify(window.__q || null));
+const after = async (prev, what) => { try { await S.page.waitForFunction(pv => JSON.stringify(window.__q || null) !== pv, { timeout: 6000, polling: 25 }, prev); } catch (e) { throw new Error(`${what}: the screen did not move on`); } return rstate(); };
+const act = async (sel, what) => { const pv = await qs(); await tap(sel); return after(pv, what); };
+const enLook = () => S.page.evaluate(() => {
+  const g = s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, h = document.querySelector('#help'), st = document.querySelector('#stuck');
+  return { job: g('#job'), count: g('#count span'), say: g('#say'), chip: g('.enpart'), help: h && !h.hidden ? [...h.querySelectorAll('li')].map(l => l.textContent.replace(/\s+/g, ' ').trim()) : [], stuck: !!(st && !st.hidden && st.offsetParent) };
+});
+const enStrip = () => S.page.$$eval('#strip a.stage', e => e.map(a => ({ href: a.getAttribute('href'), on: a.classList.contains('on'), done: a.classList.contains('done'), t: a.textContent.trim() })));
+const enGlow = sel => S.page.$eval(sel, e => e.classList.contains('glow')).catch(() => false);
+const enChip = s => `${s.ic} ${enCap(s.part)}`;
+
+async function enOpen(L, stage, ready) {
+  await rgo(`${EN_B}/${L.id}/${stage}`); await S.page.waitForSelector(ready, { visible: true, timeout: 8000 });
+  const st = await enStrip(), want = L.stages.length > 1 ? L.stages : [];
+  must(st.length === want.length && st.every((x, i) => x.href === `${EN_B}/${L.id}/${want[i]}` && x.on === (want[i] === stage) && x.t === `${x.done ? '✓' : i + 1}${EN_LABEL[want[i]]}`),
+    `en-${L.id}-${stage}: the stage strip is wrong (${st.map(x => x.t + (x.on ? '*' : '')).join(' ')})`);
+  must((await txt('.bar h1')) === L.title && await S.page.$(`.bar a.back[href="${EN_B}"]`), `en-${L.id}-${stage}: the top bar is wrong`);
+}
+async function enEnd(name, L, stage, title, stats, look) {
+  const p = S.page, nx = { read: 'order', order: 'bubbles', bubbles: 'spot', spot: 'fade', fade: 'quiz' }[stage], { q } = await rstate();
+  must(q && q.done === true && q.stage === stage && q.lesson === L.id, `${name}: the end card did not come up`);
+  must((await txt('#job')) === title, `${name}: the end card title is "${await txt('#job')}"`);
+  must((await txt('.enend > p.sub')) === stats, `${name}: the end card says "${await txt('.enend > p.sub')}", wanted "${stats}"`);
+  must((await p.$eval('.enend a.btn.go', a => a.getAttribute('href') + '|' + a.textContent.trim()).catch(() => '')) === `${EN_B}/${L.id}/${nx}|Next: ${EN_LABEL[nx]}`, `${name}: the Next button is wrong`);
+  must(await p.$(`.enend a.btn.soft[href="${EN_B}"]`), `${name}: the end card has no way back to the lessons`);
+  must(await p.evaluate(k => Store.isDone(k), `english.learn.${L.id}.${stage}`), `${name}: ${stage} was not ticked off`);
+  must((await enStrip()).find(x => x.href.endsWith('/' + stage)).done, `${name}: the strip does not tick ${stage}`);
+  await stop(name + '-end', { long: true, wait: 500, shot: look });
+}
+
+async function enRead(L, look) {
+  const p = S.page, name = `en-${L.id}-read`, n = L.sents.length, longest = L.sents.reduce((m, s, k) => s.toks.length > L.sents[m].toks.length ? k : m, 0);
+  const JOBS = { listen: 'Read it out loud as the words light up.', hide: 'Now say it from memory. Then tap Show me.', check: 'Did you get it all? If not, say it once more.' };
+  const HELPS = ['Read the words out loud as they light up.', 'Tap Hide it and say the sentence without looking.', 'Tap Show me to check. Say it again if you missed a bit.'];
+  await enOpen(L, 'read', '#para');
+  for (let k = 0; k < n; k++) {
+    const s = L.sents[k], shot = look && (k === 0 || k === longest);
+    let { q } = await rstate(), v = await enLook();
+    must(q.phase === 'listen' && q.k === k, `${name}: sentence ${k + 1} did not open on Read`);
+    must(v.count === `Sentence ${k + 1} of ${n}` && v.job === JOBS.listen && v.chip === enChip(s), `${name}: sentence ${k + 1} shows "${v.count}" / "${v.job}" / "${v.chip}"`);
+    must((await txt('#para')) === s.t && s.toks.join(' ') === s.t, `${name}: sentence ${k + 1} is not her teacher's words`);
+    must((await txt('#hide')) === 'Hide it' && (await txt('#again')) === 'Play again' && v.stuck, `${name}: sentence ${k + 1} buttons are wrong`);
+    await stop(`${name}-${k + 1}-listen`, { noScroll: true, shot, wait: 900 });
+    if (k === 0) {
+      await tap('#stuck'); await sleep(80); v = await enLook();
+      must(v.help.join('|') === HELPS.join('|') && !v.stuck, `${name}: Stuck on Read did not show the three steps (${v.help.join(' / ')})`);
+      await stop(name + '-stuck', { noScroll: true, shot: look });
+    }
+    q = (await act('#hide', `${name} Hide it`)).q; v = await enLook();
+    must(q.phase === 'hide' && q.k === k && v.job === JOBS.hide && !v.help.length, `${name}: sentence ${k + 1}: Hide it went to "${v.job}"`);
+    must(await p.$$eval('#para .w', e => e.length && e.every(x => x.classList.contains('hid'))), `${name}: sentence ${k + 1}: Hide it did not hide every word`);
+    if (k === 0) await stop(name + '-hide', { noScroll: true, shot: look });
+    if (k === 1) {
+      q = (await act('#stuck', `${name} Stuck on Hide`)).q; v = await enLook();
+      must(q.phase === 'listen' && q.k === 1 && v.help.length === 3 && !v.stuck, `${name}: Stuck after Hide it did not go back to Read with the steps`);
+      q = (await act('#hide', `${name} Hide it again`)).q;
+    }
+    q = (await act('#show', `${name} Show me`)).q; v = await enLook();
+    must(q.phase === 'check' && q.k === k && v.job === JOBS.check, `${name}: sentence ${k + 1}: Show me went to "${v.job}"`);
+    must(await p.$$eval('#para .w', e => e.every(x => x.classList.contains('lit') && !x.classList.contains('hid'))), `${name}: sentence ${k + 1}: Show me did not show every word`);
+    must((await txt('#next')) === (k === n - 1 ? 'Finish' : 'Next sentence'), `${name}: sentence ${k + 1}: the button says "${await txt('#next')}"`);
+    await stop(`${name}-${k + 1}-check`, { noScroll: true, shot: shot && k === 0 });
+    if (k === 2) {
+      q = (await act('#again', `${name} Play again`)).q;
+      must(q.phase === 'listen' && q.k === 2, `${name}: Play again after Show me did not go back to Read`);
+      await act('#hide', `${name} Hide it`); await act('#show', `${name} Show me`);
+    }
+    await act('#next', `${name} Next sentence`);
+  }
+  const { q } = await rstate();
+  must(q.done === true && q.stage === 'read', `${name}: the recap did not come up`);
+  must((await txt('#job')) === `Your paragraph has ${EN_NUM[n]} parts. Say how each one starts.`, `${name}: the recap job line is "${await txt('#job')}"`);
+  must((await txt('#count span')) === `All ${n} sentences read`, `${name}: the recap count is "${await txt('#count span')}"`);
+  const rec = await p.$$eval('.enrecap li', e => e.map(li => [li.querySelector('.ic').textContent, li.querySelector('b').textContent, li.querySelector('.para').textContent]));
+  must(rec.length === n && rec.every(([ic, b, st], k) => ic === L.sents[k].ic && b === enCap(L.sents[k].part) && st === L.sents[k].start), `${name}: the recap list is wrong`);
+  must((await p.$eval('.stack a.btn.go', a => a.getAttribute('href') + '|' + a.textContent.trim()).catch(() => '')) === `${EN_B}/${L.id}/order|Next: Order`, `${name}: the recap Next button is wrong`);
+  must(await p.$(`.stack a.btn.soft[href="${EN_B}"]`) && (await enStrip())[0].done, `${name}: the recap has no Back, or Read is not ticked`);
+  await stop(name + '-recap', { long: true, shot: look, wait: 500 });
+}
+
+async function enOrder(L, look) {
+  const p = S.page, name = `en-${L.id}-order`, n = L.sents.length;
+  await enOpen(L, 'order', '#deck .encard');
+  for (let k = 0; k < n; k++) {
+    const s = L.sents[k], { q, a } = await rstate();
+    const deck = await p.$$eval('#deck .encard', e => e.map(x => [+x.dataset.k, x.textContent.trim()]));
+    must(q.k === k && a === `.encard[data-k="${k}"]`, `${name}: card ${k + 1}: the game is on the wrong card`);
+    must(deck.length === n - k && new Set(deck.map(d => d[0])).size === n - k && deck.every(([j, t]) => j >= k && t === L.sents[j].start), `${name}: card ${k + 1}: the deck is wrong (${deck.map(d => d[0]).join(',')})`);
+    must((await p.$$eval('#chain li:not(.slot)', e => e.map(x => x.querySelector('.para').textContent))).join('|') === L.sents.slice(0, k).map(x => x.start).join('|'), `${name}: card ${k + 1}: the chain is wrong`);
+    const v = await enLook();
+    must(v.job === 'Tap the sentence that comes next.' && v.count === `Sentence ${k + 1} of ${n}` && v.stuck, `${name}: card ${k + 1} shows "${v.job}" / "${v.count}"`);
+    await stop(`${name}-${k + 1}`, { noScroll: true, shot: look && (k === 0 || k === n - 1) });
+    if (k === 0) {
+      await tap(q.wrong); await sleep(80);
+      must((await rsay()) === `Not that one. Next comes ${s.ic} ${s.part}.`, `${name}: first wrong card says "${await rsay()}"`);
+      await tap(q.wrong); await sleep(80);
+      must((await rsay()) === `This card is ${s.ic} ${s.part}. Tap it.` && await enGlow(a), `${name}: second wrong card says "${await rsay()}", or the right card does not glow`);
+      await stop(name + '-wrong', { noScroll: true, shot: look });
+    }
+    if (k === 1) {
+      await tap('#stuck'); await sleep(80); const h = await enLook();
+      must(h.help.join('|') === 'Say the paragraph in your head from the start.|The glowing card comes next. Tap it.' && !h.stuck && await enGlow(a), `${name}: Stuck did not show the steps and make the card glow`);
+      await stop(name + '-stuck', { noScroll: true, shot: look });
+    }
+    await act(a, `${name} card ${k + 1}`);
+  }
+  await enEnd(name, L, 'order', 'All in order!', `You put ${n} sentences in order. ${enFirst(n - 2)} right first time.`, look);
+  must((await p.$$('.enend .enrecap li')).length === n, `${name}: the end card does not list the ${n} parts`);
+}
+
+async function enBubbles(L, look) {
+  const p = S.page, name = `en-${L.id}-bubbles`, n = L.sents.length; let streak = 0, best = 0;
+  await enOpen(L, 'bubbles', '#bubs .enbub');
+  for (let k = 0; k < n; k++) {
+    const s = L.sents[k];
+    for (let ci = 0; ci < s.chunks.length; ci++) {
+      const { q, a } = await rstate();
+      const b = await p.evaluate(() => ({ build: [...document.querySelectorAll('#build .enchunk')].map(e => e.textContent), opts: [...document.querySelectorAll('#bubs .enbub')].map(e => [e.dataset.o, e.textContent.trim()]),
+        streak: document.querySelector('#streak b').textContent, pill: document.querySelector('#streak').textContent.trim(), help: !document.querySelector('#help').hidden }));
+      must(q.k === k && q.ci === ci && a === '.enbub[data-o="right"]', `${name}: sentence ${k + 1} piece ${ci + 1}: the game is in the wrong place`);
+      must(b.build.join(' ') === s.chunks.slice(0, ci).join(' '), `${name}: sentence ${k + 1}: the sentence so far is wrong`);
+      must(b.opts.length === 3 && new Set(b.opts.map(o => o[1])).size === 3 && b.opts.filter(o => o[0] === 'right').length === 1 && b.opts.find(o => o[0] === 'right')[1] === s.chunks[ci], `${name}: sentence ${k + 1} piece ${ci + 1}: the bubbles are wrong (${b.opts.map(o => o[1]).join(' / ')})`);
+      must(+b.streak === streak, `${name}: the streak says ${b.streak}, wanted ${streak}`);
+      must(b.pill === `🔥 ${streak} in a row`, `${name}: the streak pill says "${b.pill}", wanted the words "in a row"`);
+      must(!b.help, `${name}: sentence ${k + 1} piece ${ci + 1}: the help from the last bubbles is still open`);
+      const v = await enLook();
+      must(v.job === 'Tap the bubble that comes next.' && v.count === `Sentence ${k + 1} of ${n}` && v.chip === enChip(s) && v.stuck, `${name}: sentence ${k + 1} shows "${v.job}" / "${v.count}"`);
+      if (ci === 0 || ci === s.chunks.length - 1) await stop(`${name}-${k + 1}-${ci + 1}`, { noScroll: true, shot: look && (k === 0 || k === 3) && ci > 0 });
+      let clean = true;
+      if (k === 0 && ci === 1) {
+        await tap(q.wrong); await sleep(80);
+        must((await rsay()) === 'Not that one. Read your sentence so far.' && (await txt('#streak b')) === '0', `${name}: a wrong bubble says "${await rsay()}", or the streak did not drop`);
+        await tap('.enbub:not([data-o="right"]):not(.out)'); await sleep(80);
+        must((await rsay()) === 'This one comes next. Tap it.' && await enGlow(a), `${name}: the second wrong bubble says "${await rsay()}", or the right one does not glow`);
+        await stop(name + '-wrong', { noScroll: true, shot: look }); clean = false;
+      }
+      if (k === 1 && ci === 0) {
+        await tap('#stuck'); await sleep(80); const h = await enLook(), out = await p.$$eval('.enbub.out', e => e.map(x => x.dataset.o));
+        must(h.help.join('|') === 'Read the sentence so far out loud.|One wrong bubble is crossed out. Which one fits next?' && !h.stuck && out.length === 1 && out[0] !== 'right', `${name}: Stuck did not cross out one wrong bubble and show the steps`);
+        await stop(name + '-stuck', { noScroll: true, shot: look }); clean = false;
+      }
+      if (clean) { streak++; best = Math.max(best, streak); } else streak = 0;
+      await act(a, `${name} sentence ${k + 1} piece ${ci + 1}`);
+    }
+    const { q } = await rstate(), v = await enLook();
+    must(q.whole === true && q.k === k, `${name}: sentence ${k + 1}: Say the whole sentence did not come up`);
+    must(v.job === 'Say the whole sentence out loud.' && !v.help.length && (await txt('#build')).replace(/\s+/g, ' ') === s.t, `${name}: sentence ${k + 1}: the whole sentence is not her teacher's words`);
+    must((await txt('#next')) === (k === n - 1 ? 'Finish' : 'Next sentence') && !(await p.$$('#bubs .enbub')).length, `${name}: sentence ${k + 1}: the button says "${await txt('#next')}"`);
+    await stop(`${name}-${k + 1}-whole`, { noScroll: true, shot: look && (k === 0 || k === 3) });
+    await act('#next', `${name} Next sentence`);
+  }
+  await enEnd(name, L, 'bubbles', 'Sentence builder!', `You built all ${n} sentences.${best ? ` Your best streak was 🔥 ${best} ${best === 1 ? 'bubble' : 'bubbles'} in a row.` : ''}`, look);
+}
+
+async function enSpot(L, look) {
+  const p = S.page, name = `en-${L.id}-spot`, n = L.sents.length, kinds = new Set();
+  await enOpen(L, 'spot', '#tiles .entile');
+  for (let k = 0; k < n; k++) {
+    const s = L.sents[k], { q, a } = await rstate();
+    const tiles = await p.$$eval('#tiles .entile', e => e.map(x => x.textContent.trim())), diff = tiles.map((t, i) => t !== s.toks[i] ? i : -1).filter(i => i >= 0);
+    must(q.k === k && tiles.length === s.toks.length && diff.length === (q.fake ? 1 : 0), `${name}: sentence ${k + 1} has ${diff.length} changed words (fake: ${q.fake})`);
+    must(a === (q.fake ? `.entile[data-i="${diff[0]}"]` : '#ok'), `${name}: sentence ${k + 1}: the right answer is in the wrong place`);
+    if (q.fake) { const f = EN_C.split(tiles[diff[0]]), r = EN_C.split(s.toks[diff[0]]); must(f.pre === r.pre && f.post === r.post && f.word.toLowerCase() !== r.word.toLowerCase(), `${name}: sentence ${k + 1}: the wrong word "${tiles[diff[0]]}" gives itself away`); }
+    kinds.add(!!q.fake);
+    let v = await enLook();
+    must(v.job === 'One word might be wrong. Tap it, or tap Every word is right.' && v.count === `Sentence ${k + 1} of ${n}` && v.chip === enChip(s) && v.stuck && (await txt('#ok')) === 'Every word is right', `${name}: sentence ${k + 1} shows "${v.job}" / "${v.count}"`);
+    await stop(`${name}-${k + 1}`, { noScroll: true, shot: look && (k < 2 || s.toks.length > 20) });
+    const real = q.fake ? EN_C.split(s.toks[diff[0]]).word : '';
+    if (k === 0) {
+      await tap(q.wrong); await sleep(80);
+      must((await rsay()) === (q.fake ? 'One word is wrong. Find it.' : 'That word is right. Look again.'), `${name}: the first miss says "${await rsay()}"`);
+      await act(q.wrong2, `${name} second miss`); await sleep(300);
+      must((await rsay()) === (q.fake ? `This word was wrong. It should say “${real}”.` : 'Every word in this one is right.'), `${name}: the second miss says "${await rsay()}"`);
+      await stop(name + '-missed', { noScroll: true, shot: look });
+    } else if (k === 1) {
+      await tap('#stuck'); await sleep(80); v = await enLook();
+      must(v.help.join('|') === 'Say this sentence in your head the way you learned it.|' + (q.fake ? 'The glowing word is wrong. Tap it.' : 'Every word is right here. Tap the glowing button.') && !v.stuck && await enGlow(a), `${name}: Stuck did not show the steps and make the answer glow`);
+      await stop(name + '-stuck', { noScroll: true, shot: look });
+      await act(a, `${name} sentence 2`); await sleep(300);
+    } else { await act(a, `${name} sentence ${k + 1}`); await sleep(300); }
+    if (k > 0) must((await rsay()) === (q.fake ? `Yes! It should say “${real}”.` : 'Yes! Every word is right.'), `${name}: sentence ${k + 1}: the right answer says "${await rsay()}"`);
+    const { q: q2 } = await rstate(), now = await p.$$eval('#tiles .entile', e => e.map(x => [x.textContent.trim(), x.disabled]));
+    must(q2.over === true && q2.k === k && now.every(([t, d], i) => t === s.toks[i] && d), `${name}: sentence ${k + 1}: after the answer the tiles do not show her teacher's words`);
+    must((await txt('#next')) === (k === n - 1 ? 'Finish' : 'Next sentence') && !(await enLook()).help.length, `${name}: sentence ${k + 1}: the button says "${await txt('#next')}"`);
+    if (k < 2) await stop(`${name}-${k + 1}-over`, { noScroll: true, shot: look && k === 0 });
+    await act('#next', `${name} Next sentence`);
+  }
+  must(kinds.size === 2, `${name}: every sentence was the same kind (all with a wrong word, or all without)`);
+  await enEnd(name, L, 'spot', 'Sharp eyes!', `You checked all ${n} sentences. ${enFirst(n - 2)} right first time.`, look);
+}
+
+/* types every hidden word of one round; slips at the planned word numbers: wrong1 = one wrong letter then right, wrong2 = two wrong letters, stuck = Stuck? Show me */
+async function enType(name, b, countText, slips, look) {
+  const p = S.page; let total = 0, ok = 0, padGold = false, helpWait = 0; const missed = [], helped = new Set();
+  for (;;) {
+    const st = await p.evaluate(() => { const h = document.querySelector('#help'), s = document.querySelector('#stuck');
+      return { q: window.__q, a: window.__answer, job: (document.querySelector('#job') || {}).textContent, count: ((document.querySelector('#count span') || {}).textContent || '').trim(),
+        now: [...document.querySelectorAll('#para .w.now')].map(e => e.dataset.w), help: h && !h.hidden ? [...h.querySelectorAll('li')].map(l => l.textContent.trim()) : [], stuck: !!(s && !s.hidden) }; });
+    const q = st.q;
+    if (helpWait === 1) { must(!st.help.length, `${name}: the help stayed open after a word she got right`); helpWait = 0; }
+    if (helpWait === 2) helpWait = 1;
+    if (!q || !q.typing) return { ok, total, missed, helped, q };
+    total++;
+    const [k, i] = q.key.split(':').map(Number), s = b.sents[k], tok = s.toks[i], word = EN_C.split(tok).word, letters = EN_C.letters(tok), gold = s.gold.indexOf(i) >= 0;
+    must(q.block === b.id && letters.length > 0, `${name}: word ${total} is in the wrong paragraph, or has no letters`);
+    must(q.gold === gold && st.now.length === 1 && st.now[0] === q.key, `${name}: word ${total}: the glowing word is wrong (${st.now.join(',')} vs ${q.key})`);
+    must(st.a === (gold ? letters : letters.charAt(0)), `${name}: word ${total}: the game wants "${st.a}" for "${tok}"`);
+    must(st.job === (gold ? '⭐ Spell the whole golden word.' : 'Type the first letter of the glowing word.'), `${name}: word ${total}: the job line is "${st.job}"`);
+    must(st.count === countText(k), `${name}: word ${total}: the count says "${st.count}", wanted "${countText(k)}"`);
+    must(st.stuck, `${name}: word ${total}: the Stuck key is missing`);
+    if (total === 1) await stop(name + '-start', { shot: look });
+    if (gold && !padGold) await stop(name + '-gold', { shot: look });
+    const pad = total <= 3 || (gold && !padGold); if (gold && pad) padGold = true;
+    const press = async str => { if (pad) { for (const c of str) await tap(`.enkey[data-c="${c}"]`); } else await p.keyboard.type(str); };
+    const slip = slips[total]; let right = true;
+    const pv = JSON.stringify(q);
+    if (slip === 'wrong1') {
+      await press(q.wrong); await sleep(60);
+      must((await rsay()) === 'Not that letter. Try again.' && (await qs()) === pv, `${name}: one wrong letter says "${await rsay()}"`);
+      await press(st.a); await after(pv, `${name} word ${total}`); right = false;
+    } else if (slip === 'wrong2') {
+      await press(q.wrong); await sleep(40); await press(q.wrong); await after(pv, `${name} word ${total}`);
+      must((await rsay()) === `It was “${word}”. Keep going.`, `${name}: two wrong letters say "${await rsay()}"`);
+      await stop(name + '-two-wrong', { shot: look }); right = false;
+    } else if (slip === 'stuck') {
+      await tap('#stuck'); const r = await after(pv, `${name} Stuck`), nx = r.q && r.q.typing ? r.q : null, h = await enLook();
+      must((await rsay()) === `It was “${word}”.`, `${name}: Stuck says "${await rsay()}"`);
+      if (nx) {
+        must(h.help.join('|') === ['Say the sentence from its start in your head.', nx.gold ? 'Spell the golden word one letter at a time.' : 'Type the first letter of the next word.', 'We showed you this word, so it does not count as right first time.'].join('|') && h.stuck,
+          `${name}: Stuck did not show the three steps with the Stuck key still there (${h.help.join(' / ')})`);
+        await stop(name + '-stuck', { shot: look }); helpWait = 2;
+      }
+      right = false; helped.add(k);
+    } else await press(st.a).then(() => after(pv, `${name} word ${total}`));
+    // After the last word the screen moves on to a pause, an end card or the result, so the word may no longer be on the screen.
+    const seen = await p.$eval(`#para .w[data-w="${q.key}"]`, (e, r) => e.classList.contains('shown') && e.classList.contains(r) && !e.classList.contains('hid') && e.textContent.trim().length > 0, right ? 'ok' : 'miss').catch(() => 'gone');
+    const moved = !((await rstate()).q || {}).typing;
+    must(seen === true || (seen === 'gone' && moved), `${name}: word ${total} ("${tok}") is not shown as ${right ? 'right' : 'one to learn'}`);
+    if (right) ok++; else missed.push([k, i]);
+    if (helpWait === 1 && !right) helpWait = 2;
+    if (total % 12 === 0) await stop(`${name}-w${total}`, { shot: false });
+  }
+}
+
+async function enFade(L, look) {
+  const p = S.page, name = `en-${L.id}-fade`, n = L.sents.length, ct = j => k => `Round ${j} of 2: sentence ${k + 1} of ${n}`;
+  await enOpen(L, 'fade', '#pad .enkey');
+  const r1 = await enType(name + '-r1', L.blocks[0], ct(1), { 1: 'wrong1', 3: 'wrong2', 5: 'stuck' }, look);
+  must(r1.q && r1.q.pause === true && r1.ok === r1.total - 3, `${name}: round 1 did not end on the pause (${r1.ok} of ${r1.total})`);
+  must((await txt('#job')) === 'Round 1 done! Round 2 hides even more.' && (await txt('#ctl p.sub')) === `${r1.ok} of ${r1.total} words right first time.` && (await txt('#go')) === 'Start round 2',
+    `${name}: the pause says "${await txt('#job')}" / "${await txt('#ctl p.sub')}"`);
+  await stop(name + '-pause', { shot: look });
+  await act('#go', `${name} Start round 2`);
+  const r2 = await enType(name + '-r2', L.blocks[0], ct(2), {}, look && false);
+  must(r2.q && r2.q.done === true && r2.total > r1.total, `${name}: round 2 did not hide more words than round 1 (${r2.total} vs ${r1.total})`);
+  must((await txt('.enbig')) === '✨', `${name}: a clean round 2 does not show the sparkles`);
+  await enEnd(name, L, 'fade', 'Fading fast!', `Round 2: ${r2.total} of ${r2.total} words right first time.`, look);
+}
+
+/* the Memory test. mode: clean, slips (three slips in the first paragraph), stuck (one Stuck in Edmund's paragraph) */
+async function enQuiz(L, mode, look) {
+  const p = S.page, name = `en-${L.id}-quiz-${mode}`, B = L.blocks, all = B.length > 1, before = (await server('/__attempts')).length;
+  await enOpen(L, 'quiz', '#pad .enkey');
+  let ok = 0, total = 0; const rows = [];
+  for (let j = 0; j < B.length; j++) {
+    const b = B[j], slips = mode === 'slips' && j === 0 ? { 1: 'wrong1', 3: 'wrong2', 5: 'stuck' } : mode === 'stuck' && b.id === 'edmund' ? { 4: 'stuck' } : {};
+    const r = await enType(`${name}-${b.id}`, b, k => all ? `${b.name}: sentence ${k + 1} of ${b.sents.length}` : `Sentence ${k + 1} of ${b.sents.length}`, slips, look && j < 2);
+    must(r.total === EN_C.testSet(b).length, `${name}: ${b.name} hid ${r.total} words, wanted ${EN_C.testSet(b).length}`);
+    ok += r.ok; total += r.total;
+    b.sents.forEach((s, k) => {
+      const mine = EN_C.testSet(b).filter(x => +x.split(':')[0] === k), gone = r.missed.filter(([a]) => a === k).map(([, i]) => EN_C.split(s.toks[i]).word);
+      rows.push({ lesson: b.id, lessonTitle: b.title, prompt: `${b.name}, sentence ${k + 1} (${s.ic} ${s.part})`, correct: s.t, right: !gone.length, helped: r.helped.has(k),
+        given: gone.length ? `${mine.length - gone.length} of ${mine.length} right first time; missed: ${gone.join(', ')}` : `${mine.length} of ${mine.length} right first time` });
+    });
+    if (j < B.length - 1) {
+      must(r.q && r.q.pause === true, `${name}: ${b.name}'s paragraph did not end on a pause`);
+      must((await txt('#job')) === `${b.name} done! Next: ${B[j + 1].name}.` && (await txt('#ctl p.sub')) === `${r.ok} of ${r.total} words right first time.` && (await txt('#go')) === 'Next paragraph',
+        `${name}: the pause says "${await txt('#job')}" / "${await txt('#ctl p.sub')}"`);
+      await stop(`${name}-pause-${j + 1}`, { shot: look });
+      await act('#go', `${name} Next paragraph`);
+    } else must(r.q && r.q.done === true, `${name}: the score screen did not come up`);
+  }
+  await p.waitForSelector('.score', { visible: true, timeout: 5000 });
+  await p.waitForFunction(() => { const e = document.querySelector('#save'); return e && !/Saving/.test(e.textContent); }, { timeout: 15000 });
+  const stars = EN_C.stars(ok, total), lost = rows.filter(r => !r.right);
+  must((await txt('.score')) === `${ok} of ${total} words right first time`, `${name}: the score says "${await txt('.score')}", wanted ${ok} of ${total}`);
+  must((await p.$eval('.bigstars', e => e.getAttribute('aria-label')).catch(() => '')) === `${stars} of 3 stars` && (await p.$$('.bigstars b')).length === stars, `${name}: the stars are wrong, wanted ${stars}`);
+  must(/^Time: (\d+ min \d\d s|\d+ s)$/.test(await txt('.entime')), `${name}: the time line says "${await txt('.entime')}"`);
+  must((await txt('#save')) === 'Score saved.', `${name}: the note says "${await txt('#save')}"`);
+  if (lost.length) {
+    must((await txt('.result > p.sub')) === `Look at ${lost.length === 1 ? 'this one' : 'these'} again.` && (await p.$$('.review li')).length === lost.length && (await p.$$('.review mark')).length === total - ok, `${name}: the "look at these again" list is wrong`);
+  } else must((await txt('.result > p.sub')) === 'Every word right first time!', `${name}: a clean test does not say "Every word right first time!"`);
+  const ls = EN_C.TOPICS[0].lessons, nx = ls[ls.findIndex(l => l.id === L.id) + 1];
+  const nextLink = await p.$eval('.stack a.btn.go', a => a.getAttribute('href') + '|' + a.textContent.trim()).catch(() => '');
+  must(nextLink === (nx ? `${EN_B}/${nx.id}/${nx.parts ? 'quiz' : 'read'}|Next: ${nx.title}` : ''), `${name}: the Next button is "${nextLink}"`);
+  must((await txt('#again')) === 'Try again' && await p.$(`.stack a.btn.soft[href="${EN_B}"]`), `${name}: Try again or Back to lessons is missing`);
+  await stop(name + '-result', { long: true, wait: 900, shot: look });
+  const list = await server('/__attempts'), at = list[list.length - 1];
+  must(list.length === before + 1 && at && at.subject === 'english' && at.topic === 'learn' && at.lesson === L.id && at.lessonTitle === L.title && at.score === ok && at.total === total && at.detail.length === rows.length,
+    `${name}: the sheet did not get the attempt (${JSON.stringify(at || {}).slice(0, 160)})`);
+  if (at) rows.forEach((r, x) => { const d = at.detail[x] || {};
+    must(d.kind === 'english' && d.topic === 'learn' && d.slip === 'english' && Object.keys(r).every(f => d[f] === r[f]), `${name}: Dad's row ${x + 1} is wrong (${JSON.stringify(d).slice(0, 200)})`); });
+  return at;
+}
+
+async function english(first) {
+  const p = S.page, ls = EN_C.TOPICS[0].lessons, look = id => id === 'lucy' || id === 'all';
+  await section('en-list', async () => {
+    await p.evaluate(() => { location.hash = '#/'; }); await sleep(500); await tap('.subject[href="#/s/english"]'); await stop('en-topics', { wait: 900 });
+    must((await p.$$eval('a.card', e => e.map(x => x.getAttribute('href')))).join(',') === `${EN_B}`, 'English: the subject page does not have the one "Learn your three paragraphs" card');
+    must(/Learn your three paragraphs/.test(await txt('a.card')), 'English: the card is not called "Learn your three paragraphs"');
+    await tap(`a.card[href="${EN_B}"]`); await stop('en-lessons', { wait: 1100 });
+    const cards = await p.$$eval('a.card', e => e.map(x => [x.getAttribute('href'), x.querySelector('.t').textContent, !!x.querySelector('.here')]));
+    must(!first || cards.map(c => c[0]).join(',') === ls.map(l => `${EN_B}/${l.id}/${l.parts ? 'quiz' : 'read'}`).join(','), `English: the lesson cards go to the wrong places (${cards.map(c => c[0]).join(', ')})`);
+    must(cards.map(c => c[1]).join('|') === ls.map(l => l.title).join('|'), 'English: the lesson card titles are wrong');
+    if (first) must(cards[0][2] && cards.filter(c => c[2]).length === 1, 'English: "Start here" is not on Lucy');
+    must(await p.$('.bar a.back[href="#/s/english"]'), 'English: the lessons page has no way back');
+  });
+  for (const id of ['lucy', 'edmund', 'peter']) {
+    const L = EN_C.lesson('learn', id), lk = look(id);
+    await section(`en-${id}-read`, () => enRead(L, lk));
+    if (id === 'lucy' && first) await section('en-lucy-map', async () => {
+      await rgo(EN_B); await p.waitForSelector('a.card', { visible: true, timeout: 5000 });
+      must((await p.$eval(`a.card[href^="${EN_B}/lucy/"]`, a => a.getAttribute('href')).catch(() => '')) === `${EN_B}/lucy/order`, 'English: after Read, the Lucy card does not go on to Order');
+    });
+    await section(`en-${id}-order`, () => enOrder(L, lk));
+    await section(`en-${id}-bubbles`, () => enBubbles(L, lk));
+    await section(`en-${id}-spot`, () => enSpot(L, lk));
+    await section(`en-${id}-fade`, () => enFade(L, lk));
+    await section(`en-${id}-quiz`, async () => { const at = await enQuiz(L, id === 'edmund' ? 'slips' : 'clean', lk); if (id === 'edmund' && at) S.enWrong = at; });
+  }
+  await section('en-all-quiz', () => enQuiz(EN_C.lesson('learn', 'all'), 'stuck', true));
+  await section('en-map-after', async () => {
+    await rgo(EN_B); await p.waitForSelector('a.card', { visible: true, timeout: 5000 });
+    const cards = await p.$$eval('a.card', e => e.map(x => [x.getAttribute('href'), x.querySelectorAll('.stars b, .on').length, !!x.querySelector('.here')]));
+    must(cards.every(c => c[0].endsWith('/quiz')) && !cards.some(c => c[2]), `English: after everything, the cards do not go to the Memory test, or "Start here" stayed (${cards.map(c => c[0]).join(', ')})`);
+    if (first) must(await p.evaluate(() => [Store.stars('english.learn.lucy'), Store.stars('english.learn.peter')].join(',')) === '3,3', 'English: Lucy or Peter did not keep three stars');
+    await stop('en-lessons-after', { wait: 900, shot: true });
+  });
+  if (first) await section('en-stars-kept', async () => {
+    await enQuiz(EN_C.lesson('learn', 'lucy'), 'slips', false);
+    must(await p.evaluate(() => Store.stars('english.learn.lucy')) === 3, 'English: a worse Lucy test took away her three stars');
+  });
+}
+
+async function dadEN(browser, w, h, name) {
+  await section('dad-en-' + name, async () => {
+    const p = await open(browser, w, h, appUrl('#k=test-dad')); await p.waitForFunction(() => /\/admin\//.test(location.pathname), { timeout: 8000 });
+    await sleep(1500); const body = await p.evaluate(() => document.body.textContent);
+    EN_C.TOPICS[0].lessons.forEach(l => must(body.indexOf(`English, Learn your three paragraphs: ${l.title}`) >= 0, `Dad's page does not say "English, Learn your three paragraphs: ${l.title}"`));
+    must(!SB.bad.test(body), "Dad's page shows a broken English name");
+    must(S.enWrong, "Dad's page: there is no Edmund test with slips to open");
+    if (!S.enWrong) return;
+    await p.evaluate((t, sc) => { const b = [...document.querySelectorAll('.row-btn')].find(x => x.textContent.indexOf(t) >= 0 && x.textContent.indexOf(sc) >= 0); if (b) b.click(); }, 'English, Learn your three paragraphs: Edmund – Cheeky', `${S.enWrong.score} / ${S.enWrong.total}`); await sleep(300);
+    const shown = await p.evaluate(() => { const d = document.querySelector('.quiz div:not([hidden]) .qs'); return d ? d.innerText.replace(/\s+/g, ' ') : ''; });
+    must(/Anya: \d+ of \d+ right first time; missed: [A-Za-z]/.test(shown) && /Answer: [A-Z]/.test(shown) && shown.indexOf('English: Edmund – Cheeky') >= 0 && /used help/.test(shown),
+      `Dad's page: the Edmund test with slips does not show her missed words (${shown.slice(0, 200)})`);
+    await stop('admin-en-open-' + name, { root: 'body', long: true });
     await p.close();
   });
 }
@@ -851,6 +1219,10 @@ async function walk(browser, w, h, first) {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     useSub('spanish'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
   }
+  if (process.env.ONLY === 'english') {
+    const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
+    useSub('english'); await english(first); await t.close(); if (first || w > 1000) await dadEN(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
+  }
   if (process.env.ONLY === 'times') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     await times(first); await t.close(); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
@@ -861,7 +1233,7 @@ async function walk(browser, w, h, first) {
     await p.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await stop('home', { wait: 1600, long: true });
     must((await txt('.hello')).replace(/\s+/g, ' ') === 'Hi Anya,what would you like help with today?' || /Hi Anya,\s*what would you like help with today\?/.test(await txt('.hello')), 'home greeting is wrong: ' + await txt('.hello'));
     must((await p.$$eval('.subject span:last-child', e => e.map(x => x.textContent.trim()).join(','))) === 'Maths,English,Science,Geography,History,French,HE,RE,Irish,Spanish', 'home subjects are wrong');
-    await tap('.subject[href="#/s/english"]'); await stop('subject-soon', { wait: 700 }); await tap('.soon a.btn'); await sleep(500);
+    await tap('.subject[href="#/s/geography"]'); await stop('subject-soon', { wait: 700 }); await tap('.soon a.btn'); await sleep(500);
     await tap('.subject[href="#/s/maths"]'); await stop('maths', { wait: 900 }); await tap('a.card'); await stop('lessons', { wait: 1100 });
   });
   for (const id of [1, 2, 3, 4]) {

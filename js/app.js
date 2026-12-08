@@ -33,7 +33,10 @@
   const SPANISH = {};
   ES.TOPICS.forEach(T => { SPANISH[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => ES.lesson(T.id, id), stages: l => l.stages, num: l => l.num,
     run: (stage, host, L, ctx) => ESPlay[stage === 'try' ? 'tryIt' : stage](host, L, ctx) }; });
-  const BOOK = { maths: MATHS, science: SCIENCE, re: RELIGION, french: FRENCH, he: HEBOOK, irish: IRISH, spanish: SPANISH };
+  const ENGLISH = {};
+  EN.TOPICS.forEach(T => { ENGLISH[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => EN.lesson(T.id, id), stages: l => l.stages, num: l => l.num, labels: T.labels,
+    run: (stage, host, L, ctx) => ENPlay[stage](host, L, ctx) }; });
+  const BOOK = { maths: MATHS, science: SCIENCE, re: RELIGION, french: FRENCH, he: HEBOOK, irish: IRISH, spanish: SPANISH, english: ENGLISH };
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const topic = (sid, tid) => has(BOOK, sid) && has(BOOK[sid], tid) ? BOOK[sid][tid] : null;
   const subjectName = sid => SUBJECTS.find(x => x[0] === sid)[1];
@@ -91,10 +94,10 @@
     if (st.indexOf(stage) < 0) stage = st[0];
     const strip = () => st.map((s, i) => {
       const d = Store.isDone(K + s), on = s === stage;
-      return `<li><a class="stage${on ? ' on' : ''}${d ? ' done' : ''}" href="${b}/${s}"${on ? ' aria-current="step"' : ''}><i>${d ? '✓' : i + 1}</i>${STAGES[s]}</a></li>`;
+      return `<li><a class="stage${on ? ' on' : ''}${d ? ' done' : ''}" href="${b}/${s}"${on ? ' aria-current="step"' : ''}><i>${d ? '✓' : i + 1}</i>${(T.labels && T.labels[s]) || STAGES[s]}</a></li>`;
     }).join('');
     show(`<section class="screen"><div class="bar"><a class="back" href="${base(sid, tid)}">Lessons</a><h1>${L.title}</h1><button class="mute" id="mute" type="button"></button></div>
-      ${st.length > 1 ? `<ol class="stages${st.length === 2 ? ' two' : ''}" id="strip">${strip()}</ol>` : ''}<div class="sheet" id="stage"></div></section>`);
+      ${st.length > 1 ? `<ol class="stages${st.length === 2 ? ' two' : st.length === 6 ? ' six' : ''}" id="strip">${strip()}</ol>` : ''}<div class="sheet" id="stage"></div></section>`);
     const m = document.getElementById('mute');
     const paint = () => { const off = FX.mute(); m.textContent = off ? '🔕' : '🔔'; m.setAttribute('aria-label', off ? 'Sound is off. Turn it on.' : 'Sound is on. Turn it off.'); };
     m.onclick = () => { FX.mute(!FX.mute()); paint(); FX.chime('tap'); }; paint();
