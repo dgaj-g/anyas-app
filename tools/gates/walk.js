@@ -850,7 +850,7 @@ async function enOpen(L, stage, ready) {
   must((await txt('.bar h1')) === L.title && await S.page.$(`.bar a.back[href="${EN_B}"]`), `en-${L.id}-${stage}: the top bar is wrong`);
 }
 async function enEnd(name, L, stage, title, stats, look) {
-  const p = S.page, nx = { read: 'order', order: 'bubbles', bubbles: 'spot', spot: 'fade', fade: 'quiz' }[stage], { q } = await rstate();
+  const p = S.page, nx = { read: 'order', order: 'build', build: 'gaps', gaps: 'fade', fade: 'quiz' }[stage], { q } = await rstate();
   must(q && q.done === true && q.stage === stage && q.lesson === L.id, `${name}: the end card did not come up`);
   must((await txt('#job')) === title, `${name}: the end card title is "${await txt('#job')}"`);
   must((await txt('.enend > p.sub')) === stats, `${name}: the end card says "${await txt('.enend > p.sub')}", wanted "${stats}"`);
@@ -941,35 +941,43 @@ async function enOrder(L, look) {
   must((await p.$$('.enend .enrecap li')).length === n, `${name}: the end card does not list the ${n} parts`);
 }
 
-async function enBubbles(L, look) {
-  const p = S.page, name = `en-${L.id}-bubbles`, n = L.sents.length; let streak = 0, best = 0;
-  await enOpen(L, 'bubbles', '#bubs .enbub');
+/* Build (v17): every bubble on screen is one of this sentence's own pieces, still to place. Nothing wrong is ever shown. */
+async function enBuild(L, look) {
+  const p = S.page, name = `en-${L.id}-build`, n = L.sents.length; let streak = 0, best = 0;
+  await enOpen(L, 'build', '#bubs .enbub');
   for (let k = 0; k < n; k++) {
-    const s = L.sents[k];
-    for (let ci = 0; ci < s.chunks.length; ci++) {
+    const s = L.sents[k], cs = s.chunks;
+    for (let ci = 0; ci < cs.length; ci++) {
       const { q, a } = await rstate();
-      const b = await p.evaluate(() => ({ build: [...document.querySelectorAll('#build .enchunk')].map(e => e.textContent), opts: [...document.querySelectorAll('#bubs .enbub')].map(e => [e.dataset.o, e.textContent.trim()]),
+      const b = await p.evaluate(() => ({ build: [...document.querySelectorAll('#build .enchunk')].map(e => e.textContent), opts: [...document.querySelectorAll('#bubs .enbub')].map(e => [+e.dataset.c, e.textContent.trim()]),
         streak: document.querySelector('#streak b').textContent, pill: document.querySelector('#streak').textContent.trim(), help: !document.querySelector('#help').hidden }));
-      must(q.k === k && q.ci === ci && a === '.enbub[data-o="right"]', `${name}: sentence ${k + 1} piece ${ci + 1}: the game is in the wrong place`);
-      must(b.build.join(' ') === s.chunks.slice(0, ci).join(' '), `${name}: sentence ${k + 1}: the sentence so far is wrong`);
-      must(b.opts.length === 3 && new Set(b.opts.map(o => o[1])).size === 3 && b.opts.filter(o => o[0] === 'right').length === 1 && b.opts.find(o => o[0] === 'right')[1] === s.chunks[ci], `${name}: sentence ${k + 1} piece ${ci + 1}: the bubbles are wrong (${b.opts.map(o => o[1]).join(' / ')})`);
-      must(+b.streak === streak, `${name}: the streak says ${b.streak}, wanted ${streak}`);
-      must(b.pill === `🔥 ${streak} in a row`, `${name}: the streak pill says "${b.pill}", wanted the words "in a row"`);
-      must(!b.help, `${name}: sentence ${k + 1} piece ${ci + 1}: the help from the last bubbles is still open`);
+      must(q.k === k && q.ci === ci && a === `.enbub[data-c="${ci}"]`, `${name}: sentence ${k + 1} piece ${ci + 1}: the game is in the wrong place`);
+      must(b.build.join(' ') === cs.slice(0, ci).join(' '), `${name}: sentence ${k + 1}: the sentence so far is wrong`);
+      must(b.opts.length === cs.length - ci && b.opts.every(([j, t]) => j >= ci && cs[j] === t) && new Set(b.opts.map(o => o[0])).size === b.opts.length,
+        `${name}: sentence ${k + 1} piece ${ci + 1}: the bubbles are not exactly the pieces still to place (${b.opts.map(o => o[1]).join(' / ')})`);
+      if (ci === 0) must(b.opts.some(([j], x) => j !== x), `${name}: sentence ${k + 1}: the bubbles are already in order`);
+      must(+b.streak === streak && b.pill === `🔥 ${streak} ${streak === 1 ? 'piece' : 'pieces'} in a row`, `${name}: the streak pill says "${b.pill}", wanted ${streak} in a row`);
+      must(!b.help, `${name}: sentence ${k + 1} piece ${ci + 1}: the help from the last piece is still open`);
       const v = await enLook();
-      must(v.job === 'Tap the bubble that comes next.' && v.count === `Sentence ${k + 1} of ${n}` && v.chip === enChip(s) && v.stuck, `${name}: sentence ${k + 1} shows "${v.job}" / "${v.count}"`);
-      if (ci === 0 || ci === s.chunks.length - 1) await stop(`${name}-${k + 1}-${ci + 1}`, { noScroll: true, shot: look && (k === 0 || k === 3) && ci > 0 });
+      must(v.job === 'Tap the piece that comes next.' && v.count === `Sentence ${k + 1} of ${n}` && v.chip === enChip(s) && v.stuck, `${name}: sentence ${k + 1} shows "${v.job}" / "${v.count}"`);
+      if (ci === 0 || ci === cs.length - 1) await stop(`${name}-${k + 1}-${ci + 1}`, { noScroll: true, shot: look && (k === 0 || k === 3) });
       let clean = true;
       if (k === 0 && ci === 1) {
         await tap(q.wrong); await sleep(80);
-        must((await rsay()) === 'Not that one. Read your sentence so far.' && (await txt('#streak b')) === '0', `${name}: a wrong bubble says "${await rsay()}", or the streak did not drop`);
-        await tap('.enbub:not([data-o="right"]):not(.out)'); await sleep(80);
-        must((await rsay()) === 'This one comes next. Tap it.' && await enGlow(a), `${name}: the second wrong bubble says "${await rsay()}", or the right one does not glow`);
-        await stop(name + '-wrong', { noScroll: true, shot: look }); clean = false;
+        must((await rsay()) === 'That piece comes later. Read your sentence so far.' && (await txt('#streak b')) === '0', `${name}: a piece tapped too early says "${await rsay()}", or the streak did not drop`);
+        must((await p.$$('#bubs .enbub')).length === cs.length - ci, `${name}: a piece tapped too early was taken away`);
+        await tap(q.wrong); await sleep(80);
+        must((await rsay()) === 'This piece comes next. Tap it.' && await enGlow(a), `${name}: the second early tap says "${await rsay()}", or the right piece does not glow`);
+        await stop(name + '-early', { noScroll: true, shot: look }); clean = false;
+      }
+      if (k === 0 && ci === 0) {
+        await tap(q.wrong); await sleep(80);
+        must((await rsay()) === 'That piece comes later. How does this sentence start?', `${name}: an early first piece says "${await rsay()}"`);
+        clean = false;
       }
       if (k === 1 && ci === 0) {
-        await tap('#stuck'); await sleep(80); const h = await enLook(), out = await p.$$eval('.enbub.out', e => e.map(x => x.dataset.o));
-        must(h.help.join('|') === 'Read the sentence so far out loud.|One wrong bubble is crossed out. Which one fits next?' && !h.stuck && out.length === 1 && out[0] !== 'right', `${name}: Stuck did not cross out one wrong bubble and show the steps`);
+        await tap('#stuck'); await sleep(80); const h = await enLook();
+        must(h.help.join('|') === 'Think how this sentence starts.|The glowing piece comes next. Tap it.' && !h.stuck && await enGlow(a), `${name}: Stuck did not show the steps and make the next piece glow`);
         await stop(name + '-stuck', { noScroll: true, shot: look }); clean = false;
       }
       if (clean) { streak++; best = Math.max(best, streak); } else streak = 0;
@@ -982,44 +990,54 @@ async function enBubbles(L, look) {
     await stop(`${name}-${k + 1}-whole`, { noScroll: true, shot: look && (k === 0 || k === 3) });
     await act('#next', `${name} Next sentence`);
   }
-  await enEnd(name, L, 'bubbles', 'Sentence builder!', `You built all ${n} sentences.${best ? ` Your best streak was 🔥 ${best} ${best === 1 ? 'bubble' : 'bubbles'} in a row.` : ''}`, look);
+  await enEnd(name, L, 'build', 'Sentence builder!', `You built all ${n} sentences.${best ? ` Your best streak was 🔥 ${best} ${best === 1 ? 'piece' : 'pieces'} in a row.` : ''}`, look);
 }
 
-async function enSpot(L, look) {
-  const p = S.page, name = `en-${L.id}-spot`, n = L.sents.length, kinds = new Set();
-  await enOpen(L, 'spot', '#tiles .entile');
+/* Gaps (v17): a few of her words leave the sentence; the tray holds exactly those words, so every word on screen is right */
+async function enGaps(L, look) {
+  const p = S.page, name = `en-${L.id}-gaps`, n = L.sents.length;
+  await enOpen(L, 'gaps', '#tray .entile');
   for (let k = 0; k < n; k++) {
-    const s = L.sents[k], { q, a } = await rstate();
-    const tiles = await p.$$eval('#tiles .entile', e => e.map(x => x.textContent.trim())), diff = tiles.map((t, i) => t !== s.toks[i] ? i : -1).filter(i => i >= 0);
-    must(q.k === k && tiles.length === s.toks.length && diff.length === (q.fake ? 1 : 0), `${name}: sentence ${k + 1} has ${diff.length} changed words (fake: ${q.fake})`);
-    must(a === (q.fake ? `.entile[data-i="${diff[0]}"]` : '#ok'), `${name}: sentence ${k + 1}: the right answer is in the wrong place`);
-    if (q.fake) { const f = EN_C.split(tiles[diff[0]]), r = EN_C.split(s.toks[diff[0]]); must(f.pre === r.pre && f.post === r.post && f.word.toLowerCase() !== r.word.toLowerCase(), `${name}: sentence ${k + 1}: the wrong word "${tiles[diff[0]]}" gives itself away`); }
-    kinds.add(!!q.fake);
-    let v = await enLook();
-    must(v.job === 'One word might be wrong. Tap it, or tap Every word is right.' && v.count === `Sentence ${k + 1} of ${n}` && v.chip === enChip(s) && v.stuck && (await txt('#ok')) === 'Every word is right', `${name}: sentence ${k + 1} shows "${v.job}" / "${v.count}"`);
-    await stop(`${name}-${k + 1}`, { noScroll: true, shot: look && (k < 2 || s.toks.length > 20) });
-    const real = q.fake ? EN_C.split(s.toks[diff[0]]).word : '';
-    if (k === 0) {
-      await tap(q.wrong); await sleep(80);
-      must((await rsay()) === (q.fake ? 'One word is wrong. Find it.' : 'That word is right. Look again.'), `${name}: the first miss says "${await rsay()}"`);
-      await act(q.wrong2, `${name} second miss`); await sleep(300);
-      must((await rsay()) === (q.fake ? `This word was wrong. It should say “${real}”.` : 'Every word in this one is right.'), `${name}: the second miss says "${await rsay()}"`);
-      await stop(name + '-missed', { noScroll: true, shot: look });
-    } else if (k === 1) {
-      await tap('#stuck'); await sleep(80); v = await enLook();
-      must(v.help.join('|') === 'Say this sentence in your head the way you learned it.|' + (q.fake ? 'The glowing word is wrong. Tap it.' : 'Every word is right here. Tap the glowing button.') && !v.stuck && await enGlow(a), `${name}: Stuck did not show the steps and make the answer glow`);
-      await stop(name + '-stuck', { noScroll: true, shot: look });
-      await act(a, `${name} sentence 2`); await sleep(300);
-    } else { await act(a, `${name} sentence ${k + 1}`); await sleep(300); }
-    if (k > 0) must((await rsay()) === (q.fake ? `Yes! It should say “${real}”.` : 'Yes! Every word is right.'), `${name}: sentence ${k + 1}: the right answer says "${await rsay()}"`);
-    const { q: q2 } = await rstate(), now = await p.$$eval('#tiles .entile', e => e.map(x => [x.textContent.trim(), x.disabled]));
-    must(q2.over === true && q2.k === k && now.every(([t, d], i) => t === s.toks[i] && d), `${name}: sentence ${k + 1}: after the answer the tiles do not show her teacher's words`);
-    must((await txt('#next')) === (k === n - 1 ? 'Finish' : 'Next sentence') && !(await enLook()).help.length, `${name}: sentence ${k + 1}: the button says "${await txt('#next')}"`);
+    const s = L.sents[k], word = i => EN_C.split(s.toks[i]).word;
+    const read = () => p.evaluate(k => ({ hid: [...document.querySelectorAll('#line .w.hid')].map(e => +e.dataset.w.split(':')[1]), now: [...document.querySelectorAll('#line .w.now')].map(e => +e.dataset.w.split(':')[1]),
+      ok: [...document.querySelectorAll('#line .w.shown.ok')].map(e => +e.dataset.w.split(':')[1]), keys: [...document.querySelectorAll('#line .w')].map(e => e.dataset.w), tray: [...document.querySelectorAll('#tray .entile')].map(e => [+e.dataset.i, e.textContent.trim()]),
+      help: !document.querySelector('#help').hidden }), k);
+    const g0 = await read(), gaps = g0.hid.slice();
+    must(g0.keys.length === s.toks.length && g0.keys.every((x, i) => x === `${k}:${i}`), `${name}: sentence ${k + 1}: the line is not her sentence, word by word`);
+    must(gaps.length >= 2 && gaps.length <= Math.max(4, s.gold.length) && s.gold.every(i => gaps.indexOf(i) >= 0), `${name}: sentence ${k + 1}: ${gaps.length} gaps, or a golden word is not a gap`);
+    for (let g = 0; g < gaps.length; g++) {
+      const { q, a } = await rstate(), x = await read(), left = gaps.slice(g);
+      must(q.k === k && q.g === g && a === `.entile[data-i="${gaps[g]}"]` && x.now.join() === String(gaps[g]), `${name}: sentence ${k + 1} gap ${g + 1}: the glowing gap is in the wrong place`);
+      must(x.hid.join() === left.join() && x.ok.join() === gaps.slice(0, g).join(), `${name}: sentence ${k + 1} gap ${g + 1}: the filled and empty gaps are wrong`);
+      must(x.tray.length === left.length && x.tray.map(t => t[0]).sort((a, b) => a - b).join() === left.join() && x.tray.every(([i, t]) => t === word(i)),
+        `${name}: sentence ${k + 1} gap ${g + 1}: the tray is not exactly her missing words (${x.tray.map(t => t[1]).join(', ')})`);
+      if (g === 0 && gaps.length > 1) must(x.tray.some(([i], j) => i !== gaps[j]), `${name}: sentence ${k + 1}: the tray is in sentence order`);
+      must(!x.help, `${name}: sentence ${k + 1} gap ${g + 1}: the help from the last gap is still open`);
+      const v = await enLook();
+      must(v.job === 'Tap the word that fits the glowing gap.' && v.count === `Sentence ${k + 1} of ${n}` && v.chip === enChip(s) && v.stuck, `${name}: sentence ${k + 1} shows "${v.job}" / "${v.count}"`);
+      if (g === 0) await stop(`${name}-${k + 1}`, { noScroll: true, shot: look && (k < 2 || s.toks.length > 20) });
+      if (k === 0 && g === 0) {
+        await tap(q.wrong); await sleep(80);
+        must((await rsay()) === 'That word goes in another gap. Read the words around the glowing gap.' && (await p.$$('#tray .entile')).length === left.length, `${name}: a word for another gap says "${await rsay()}", or it was taken away`);
+        await tap(q.wrong); await sleep(80);
+        must((await rsay()) === 'This word goes in the glowing gap. Tap it.' && await enGlow(a), `${name}: the second miss says "${await rsay()}", or the right word does not glow`);
+        await stop(name + '-missed', { noScroll: true, shot: look });
+      }
+      if (k === 1 && g === 0) {
+        await tap('#stuck'); await sleep(80); const h = await enLook();
+        must(h.help.join('|') === 'Read the sentence up to the glowing gap.|The glowing word goes there. Tap it.' && !h.stuck && await enGlow(a), `${name}: Stuck did not show the steps and make the word glow`);
+        await stop(name + '-stuck', { noScroll: true, shot: look });
+      }
+      await act(a, `${name} sentence ${k + 1} gap ${g + 1}`); await sleep(60);
+    }
+    const { q } = await rstate(), v = await enLook(), x = await read();
+    must(q.over === true && q.k === k && !x.hid.length && x.ok.join() === gaps.join() && !x.tray.length, `${name}: sentence ${k + 1}: the gaps are not all filled`);
+    must(v.job === 'Say the whole sentence out loud.' && !v.help.length && (await txt('#line')).replace(/\s+/g, ' ') === s.t, `${name}: sentence ${k + 1}: the whole sentence is not her teacher's words`);
+    must((await txt('#next')) === (k === n - 1 ? 'Finish' : 'Next sentence'), `${name}: sentence ${k + 1}: the button says "${await txt('#next')}"`);
     if (k < 2) await stop(`${name}-${k + 1}-over`, { noScroll: true, shot: look && k === 0 });
     await act('#next', `${name} Next sentence`);
   }
-  must(kinds.size === 2, `${name}: every sentence was the same kind (all with a wrong word, or all without)`);
-  await enEnd(name, L, 'spot', 'Sharp eyes!', `You checked all ${n} sentences. ${enFirst(n - 2)} right first time.`, look);
+  await enEnd(name, L, 'gaps', 'Gaps filled!', `You filled the gaps in all ${n} sentences. ${n - 2} sentences were right first time.`, look);
 }
 
 /* types every hidden word of one round; slips at the planned word numbers: wrong1 = one wrong letter then right, wrong2 = two wrong letters, stuck = Stuck? Show me */
@@ -1157,8 +1175,8 @@ async function english(first) {
       must((await p.$eval(`a.card[href^="${EN_B}/lucy/"]`, a => a.getAttribute('href')).catch(() => '')) === `${EN_B}/lucy/order`, 'English: after Read, the Lucy card does not go on to Order');
     });
     await section(`en-${id}-order`, () => enOrder(L, lk));
-    await section(`en-${id}-bubbles`, () => enBubbles(L, lk));
-    await section(`en-${id}-spot`, () => enSpot(L, lk));
+    await section(`en-${id}-build`, () => enBuild(L, lk));
+    await section(`en-${id}-gaps`, () => enGaps(L, lk));
     await section(`en-${id}-fade`, () => enFade(L, lk));
     await section(`en-${id}-quiz`, async () => { const at = await enQuiz(L, id === 'edmund' ? 'slips' : 'clean', lk); if (id === 'edmund' && at) S.enWrong = at; });
   }

@@ -639,6 +639,7 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
 .enrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .enstreak { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px; background: linear-gradient(135deg, #ff9a3c, #ff5fa2); color: #fff; font: 700 15px/1.2 Quicksand, sans-serif; white-space: nowrap; }
 .enstreak.hot { animation: enhot .6s ease-out; }
+.enstreak i { font-style: normal; }
 .enrecap, .enchain { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; text-align: left; }
 .enrecap li, .enchain li { display: flex; align-items: flex-start; gap: 10px; background: #fff; border-left: 5px solid var(--a); border-radius: 14px; padding: 9px 12px; box-shadow: 0 2px 8px rgba(59,26,74,.08); }
 .enrecap .ic, .enchain .ic { font-size: 22px; line-height: 1.3; }
@@ -656,6 +657,8 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
 .encard .para { font-size: 17px; line-height: 1.35; }
 .encard:active { transform: translateY(2px); box-shadow: 0 1px 0 #e5c6dc; }
 .en .glow { animation: englow 1s ease-in-out 3; border-color: #e0a100; }
+/* v17: the hint piece or word is the only one ever filled yellow, so "the glowing piece" can only mean one thing */
+.en .enbub.glow, .en .entile.glow { background: #ffe45c; border-color: #a86f00; box-shadow: 0 0 0 4px rgba(255, 196, 0, .5); color: #3a2a00; }
 .enfly { position: fixed; z-index: 50; margin: 0; pointer-events: none; transform-origin: top left; transition: transform .42s cubic-bezier(.3,.7,.3,1), opacity .42s; box-shadow: 0 10px 24px rgba(59,26,74,.25); }
 .enbuild { background: #fff; border: 2px dashed var(--a); border-radius: 16px; padding: 10px 14px; min-height: 64px; }
 .enbuild.whole { border-style: solid; box-shadow: 0 0 0 4px var(--soft); }
@@ -664,6 +667,17 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
 .enbubs { display: grid; gap: 10px; }
 .enbub { min-height: 56px; border-radius: 999px; background: #fff; border: 3px solid var(--a); padding: 8px 18px; color: var(--ink); font: 600 18px/1.3 Quicksand, sans-serif; cursor: pointer; animation: enin .35s ease-out backwards, enbob 2.6s ease-in-out .4s infinite; animation-delay: calc(var(--d, 0) * .08s), calc(var(--d, 0) * -.8s); }
 .enbub:nth-child(2) { border-color: var(--b); } .enbub:nth-child(3) { border-color: var(--deep); }
+/* Build (v17): all of one sentence's pieces, shuffled, wrapping in rows; every bubble is her own words */
+.enbubs.many { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.enbubs.many .enbub { min-height: 50px; padding: 7px 16px; }
+.enbubs.many .enbub:nth-child(3n+2) { border-color: var(--b); } .enbubs.many .enbub:nth-child(3n) { border-color: var(--deep); }
+/* Gaps (v17): her sentence with a few of her words gone; the tray holds exactly those words */
+.engaps { font-size: 20px; line-height: 1.9; }
+.engaps .w.hid .wb { display: inline-block; min-width: 3.2em; }
+.entray { justify-content: center; margin-top: 10px; }
+.entray .entile { font-size: 19px; padding: 8px 14px; }
+/* phones: the pieces sit two to a row, so a long sentence of nine pieces still fits without scrolling */
+@media (max-width: 699px) { .enbubs.many { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .enbubs.many .enbub { min-height: 44px; padding: 4px 10px; font-size: 16px; line-height: 1.2; border-width: 2.5px; border-radius: 14px; } }
 .enbub.out { opacity: .45; text-decoration: line-through; border-style: dashed; animation: none; }
 .entiles { display: flex; flex-wrap: wrap; gap: 6px; }
 .entile { min-width: 46px; min-height: 46px; padding: 6px 10px; border-radius: 12px; background: #fff; border: 2px solid var(--line); color: var(--ink); font: 600 18px/1.2 Quicksand, sans-serif; box-shadow: 0 2px 0 #e5c6dc; cursor: pointer; }
@@ -712,6 +726,8 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
   .enchain { gap: 5px; } .enchain li { padding: 5px 10px; align-items: center; } .enchain li.slot { min-height: 38px; } .enchain li.slot #say { font-size: 15px; } .enchain small { display: none; } .enchain .ic { font-size: 18px; }
   .entiles { gap: 4px; } .entile { min-width: 44px; min-height: 44px; padding: 3px 7px; font-size: 16px; border-radius: 10px; }
   .enbubs { gap: 7px; } .enbub { min-height: 44px; padding: 5px 12px; font-size: 17px; }
+  .enbubs.many { gap: 5px; } .enbubs.many .enbub { min-height: 44px; padding: 3px 9px; font-size: 15px; border-width: 2px; } .engaps { font-size: 18px; }
+  .enbuild { min-height: 46px; padding: 6px 10px; }
 }
 @media (min-width: 700px) { .endock { margin: 8px -24px -24px; padding: 12px 16px calc(14px + var(--sab)); } .en .enpad { gap: 6px; } .en .enpad .key { min-height: 54px; font-size: 24px; } .en .enpad .enstuck { font-size: 16px; } .encard .para { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { .en .w.now .wb, .enslot, .enbub, .enchain li, .enchunk, .enbig { animation: none; } }

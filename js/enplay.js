@@ -1,5 +1,7 @@
 /* English: six games for learning a paragraph by heart, and the Memory test. window.ENPlay
-   Read (the words light up), Order (build the chain of sentences), Bubbles (build each sentence), Spot it (find the wrong word),
+   Read (the words light up), Order (build the chain of sentences), Build (each sentence from its own pieces), Gaps (her own words back in their gaps),
+   Nothing wrong is ever shown: every card, piece and word on screen is her own paragraph (his ask, 9 Dec 2026).
+  
    Fade and the Memory test (the words are hidden; she types the first letter of each, and spells the golden words).
    The words and the rules for each game are in js/en.js. Only the Memory test is saved. */
 window.ENPlay = (function () {
@@ -8,7 +10,7 @@ window.ENPlay = (function () {
   const { esc, newSeed, reshake, dots, helpHtml } = kit;
   const SUBJECT = 'english';
   const reduce = () => !!FX.reduce;
-  const NEXT = { read: 'order', order: 'bubbles', bubbles: 'spot', spot: 'fade', fade: 'quiz' };
+  const NEXT = { read: 'order', order: 'build', build: 'gaps', gaps: 'fade', fade: 'quiz' };
   const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const STUCK = '<button class="btn soft small" id="stuck" type="button">Stuck? Show me</button>';
   const HELP = '<div class="help" id="help" hidden></div>';
@@ -157,118 +159,118 @@ window.ENPlay = (function () {
     return kit.stopAll;
   }
 
-  /* ---------- Bubbles: she builds each sentence from three bubbles; only one of them can come next ---------- */
-  function bubbles(host, L, ctx) {
-    const R = runner(), S = L.sents, n = S.length, r = EN.rng(newSeed()), marks = []; let k = 0, streak = 0, best = 0;
+  /* ---------- Build: she builds each sentence from its own pieces, shuffled. Every bubble is her words, so nothing wrong is ever on screen ---------- */
+  function build(host, L, ctx) {
+    const R = runner(), S = L.sents, n = S.length, seed = newSeed(), marks = []; let k = 0, streak = 0, best = 0;
     function sentence() {
-      const s = S[k], cs = s.chunks; let ci = 0, miss = 0, helped = false, clean = true;
-      const ui = frame(host, L.theme, 'Tap the bubble that comes next.', countHtml(k, n, marks),
-        `<div class="enrow">${chip(s)}<span class="enstreak" id="streak" aria-label="Bubbles in a row">🔥 <b>${streak}</b> in a row</span></div>
-        <p class="para enbuild" id="build"><span class="enslot" id="slot"></span></p><p class="sub bad" id="say" aria-live="polite"></p><div class="enbubs" id="bubs"></div>`,
+      const s = S[k], cs = s.chunks, deal = EN.buildDeal(L, k, seed + k * 101); let ci = 0, miss = 0, helped = false, clean = true;
+      const ui = frame(host, L.theme, 'Tap the piece that comes next.', countHtml(k, n, marks),
+        `<div class="enrow">${chip(s)}<span class="enstreak" id="streak" aria-label="Pieces in a row">🔥 <b>${streak}</b> <i>${streak === 1 ? 'piece' : 'pieces'}</i> in a row</span></div>
+        <p class="para enbuild" id="build"><span class="enslot" id="slot"></span></p><p class="sub bad" id="say" aria-live="polite"></p>
+        <div class="enbubs many" id="bubs">${deal.map((j, x) => `<button class="enbub" data-c="${j}" style="--d:${x}" type="button">${esc(cs[j])}</button>`).join('')}</div>`,
         `${HELP}<div class="stack" id="btns">${STUCK}</div>`);
       const paintStreak = hot => {
-        const el = ui.$('streak'); el.querySelector('b').textContent = streak;
+        const el = ui.$('streak'); el.querySelector('b').textContent = streak; el.querySelector('i').textContent = streak === 1 ? 'piece' : 'pieces';
         if (hot) { el.classList.remove('hot'); void el.offsetWidth; el.classList.add('hot'); FX.chime('hit'); FX.at(el, 26); }
       };
-      const left = () => [...ui.$('bubs').querySelectorAll('.enbub:not(.out)')];
-      const glowRight = () => { const b = ui.$('bubs').querySelector('[data-o="right"]'); if (b) { b.classList.remove('glow'); void b.offsetWidth; b.classList.add('glow'); } };
-      function deal() {
+      const rightBub = () => ui.$('bubs').querySelector(`[data-c="${ci}"]`);
+      const glowRight = () => { const b = rightBub(); if (b) { b.classList.remove('glow'); void b.offsetWidth; b.classList.add('glow'); } };
+      function next() {
         if (ci >= cs.length) return whole();
-        closeHelp(ui);   // the help spoke about the last set of bubbles
-        const B = EN.bubble(r, L, k, ci); miss = 0; helped = false;
-        ui.$('bubs').innerHTML = B.opts.map((o, j) => `<button class="enbub" data-o="${j === B.right ? 'right' : j}" style="--d:${j}" type="button">${esc(o)}</button>`).join('');
-        const w = ui.$('bubs').querySelector('.enbub:not([data-o="right"])');
-        hook(ctx, L, 'bubbles', { k, ci, wrong: w ? `.enbub[data-o="${w.dataset.o}"]` : null }); want('.enbub[data-o="right"]');
+        miss = 0; helped = false; closeHelp(ui);   // the help spoke about the last piece
+        const w = ui.$('bubs').querySelector(`.enbub:not([data-c="${ci}"])`);
+        hook(ctx, L, 'build', { k, ci, wrong: w ? `.enbub[data-c="${w.dataset.c}"]` : null }); want(`.enbub[data-c="${ci}"]`);
       }
       function whole() {
         marks.push(clean);
         ui.job.textContent = 'Say the whole sentence out loud.';
         ui.count.innerHTML = countHtml(k, n, marks);
-        ui.$('slot').remove(); ui.$('build').classList.add('whole'); ui.$('bubs').innerHTML = ''; say(ui, '');
+        ui.$('slot').remove(); ui.$('build').classList.add('whole'); ui.$('bubs').remove(); say(ui, '');
         closeHelp(ui);
         ui.$('btns').innerHTML = `<button class="btn go" id="next" type="button">${k === n - 1 ? 'Finish' : 'Next sentence'}</button>`;
         ui.$('next').onclick = () => { if (!R.live()) return; FX.chime('place'); k++; if (k < n) sentence(); else end(); };
-        hook(ctx, L, 'bubbles', { k, whole: true }); want('#next');
+        hook(ctx, L, 'build', { k, whole: true }); want('#next');
       }
       ui.$('bubs').onclick = e => {
-        const b = e.target.closest('.enbub'); if (!b || b.disabled || !R.live()) return;
-        if (b.dataset.o === 'right') {
+        const b = e.target.closest('.enbub'); if (!b || !R.live()) return;
+        if (+b.dataset.c === ci) {
           const piece = document.createElement('span'); piece.className = 'enchunk'; piece.textContent = cs[ci];
           const slot = ui.$('slot'); slot.parentNode.insertBefore(piece, slot); slot.parentNode.insertBefore(document.createTextNode(' '), slot);
+          b.remove();
           let hot = false;
           if (!miss && !helped) { streak++; best = Math.max(best, streak); hot = streak % 5 === 0; } FX.chime('place');
-          paintStreak(hot); say(ui, ''); ci++; deal();
+          paintStreak(hot); say(ui, ''); ci++; next();
           return;
         }
-        miss++; clean = false; streak = 0; paintStreak(false); reshake(b); b.classList.add('out'); b.disabled = true; FX.chime('wrong');
-        if (left().length === 1) { glowRight(); say(ui, 'This one comes next. Tap it.'); } else say(ui, 'Not that one. Read your sentence so far.');
+        miss++; clean = false; streak = 0; paintStreak(false); reshake(b); FX.chime('wrong');
+        if (miss >= 2) { glowRight(); say(ui, 'This piece comes next. Tap it.'); }
+        else say(ui, ci ? 'That piece comes later. Read your sentence so far.' : 'That piece comes later. How does this sentence start?');
       };
       ui.$('stuck').onclick = () => {
         if (!R.live()) return;
-        helped = true; clean = false; streak = 0; paintStreak(false);
-        const w = left().find(x => x.dataset.o !== 'right');
-        if (w) { w.classList.add('out'); w.disabled = true; } else glowRight();
-        if (left().length === 1) glowRight();
-        openHelp(ui, ['Read the sentence so far out loud.', 'One wrong bubble is crossed out. Which one fits next?']);
+        helped = true; clean = false; streak = 0; paintStreak(false); glowRight();
+        openHelp(ui, [ci ? 'Read your sentence so far out loud.' : 'Think how this sentence starts.', 'The glowing piece comes next. Tap it.']);
       };
-      deal();
+      next();
     }
     function end() {
-      endCard(host, L, ctx, 'bubbles', '🫧', 'Sentence builder!', `You built all ${n} sentences.${best ? ` Your best streak was 🔥 ${best} ${best === 1 ? 'bubble' : 'bubbles'} in a row.` : ''}`);
+      endCard(host, L, ctx, 'build', '🫧', 'Sentence builder!', `You built all ${n} sentences.${best ? ` Your best streak was 🔥 ${best} ${best === 1 ? 'piece' : 'pieces'} in a row.` : ''}`);
     }
     sentence();
     return kit.stopAll;
   }
 
-  /* ---------- Spot it: one sentence at a time as word tiles; most have one wrong word, some have none ---------- */
-  function spot(host, L, ctx) {
-    const R = runner(), S = L.sents, n = S.length, deal = EN.spotDeal(L, newSeed()), marks = []; let k = 0;
+  /* ---------- Gaps: a few of her words leave each sentence and wait in a tray. Every tray word is right; she puts each one in its gap ---------- */
+  function gaps(host, L, ctx) {
+    const R = runner(), S = L.sents, n = S.length, deal = EN.gapDeal(L, newSeed()), marks = []; let k = 0;
     function sentence() {
-      const s = S[k], d = deal[k], real = d ? s.toks[d.i] : ''; let miss = 0, helped = false, over = false;
-      const tiles = s.toks.map((t, i) => `<button class="entile" data-i="${i}" type="button">${esc(d && d.i === i ? d.fake : t)}</button>`).join('');
-      const ui = frame(host, L.theme, 'One word might be wrong. Tap it, or tap Every word is right.', countHtml(k, n, marks),
-        `${chip(s)}<div class="entiles" id="tiles">${tiles}</div><p class="sub bad" id="say" aria-live="polite"></p>`,
-        `${HELP}<div class="stack" id="btns"><button class="btn soft" id="ok" type="button">Every word is right</button>${STUCK}</div>`);
-      const fake = d ? ui.$('tiles').querySelector(`[data-i="${d.i}"]`) : null, realWord = d ? EN.split(real).word : '';
-      const flip = (el, cls) => { el.classList.add('flip', cls); setTimeout(() => { el.textContent = real; }, reduce() ? 0 : 200); };
-      const glow = el => { el.classList.remove('glow'); void el.offsetWidth; el.classList.add('glow'); };
-      function finish(right) {
-        over = true; marks.push(right);
-        ui.$('tiles').querySelectorAll('.entile').forEach(b => { b.disabled = true; });
-        ui.count.innerHTML = countHtml(k, n, marks); closeHelp(ui);
+      const s = S[k], d = deal[k], done = {}; let g = 0, miss = 0, helped = false, clean = true;
+      const at = () => d.gaps[g];
+      const cls = i => d.gaps.indexOf(i) < 0 ? '' : done[i] ? ' shown ok' : ' hid' + (i === at() ? ' now' : '');
+      const line = () => s.toks.map((t, i) => word(t, k + ':' + i, cls(i))).join(' ');
+      const ui = frame(host, L.theme, 'Tap the word that fits the glowing gap.', countHtml(k, n, marks),
+        `${chip(s)}<p class="para engaps" id="line">${line()}</p><p class="sub bad" id="say" aria-live="polite"></p>
+        <div class="entiles entray" id="tray">${d.tray.map(i => `<button class="entile" data-i="${i}" type="button">${esc(EN.split(s.toks[i]).word)}</button>`).join('')}</div>`,
+        `${HELP}<div class="stack" id="btns">${STUCK}</div>`);
+      const rightTile = () => ui.$('tray').querySelector(`[data-i="${at()}"]`);
+      const glowRight = () => { const b = rightTile(); if (b) { b.classList.remove('glow'); void b.offsetWidth; b.classList.add('glow'); } };
+      function next() {
+        if (g >= d.gaps.length) return finish();
+        miss = 0; helped = false; closeHelp(ui);
+        const w = ui.$('tray').querySelector(`.entile:not([data-i="${at()}"])`);
+        hook(ctx, L, 'gaps', { k, g, wrong: w ? `.entile[data-i="${w.dataset.i}"]` : null }); want(`.entile[data-i="${at()}"]`);
+      }
+      function finish() {
+        marks.push(clean);
+        ui.job.textContent = 'Say the whole sentence out loud.';
+        ui.count.innerHTML = countHtml(k, n, marks); say(ui, ''); closeHelp(ui);
+        ui.$('tray').remove();
         ui.$('btns').innerHTML = `<button class="btn go" id="next" type="button">${k === n - 1 ? 'Finish' : 'Next sentence'}</button>`;
         ui.$('next').onclick = () => { if (!R.live()) return; FX.chime('place'); k++; if (k < n) sentence(); else end(); };
-        hook(ctx, L, 'spot', { k, over: true }); want('#next');
+        hook(ctx, L, 'gaps', { k, over: true }); want('#next');
       }
-      function reveal() {
-        if (d) { flip(fake, 'miss'); say(ui, `This word was wrong. It should say “${realWord}”.`); }
-        else say(ui, 'Every word in this one is right.');
-        finish(false);
-      }
-      ui.$('tiles').onclick = e => {
-        const b = e.target.closest('.entile'); if (!b || over || !R.live()) return;
-        if (d && +b.dataset.i === d.i) { flip(b, 'ok'); FX.chime('right'); FX.at(b, 16); say(ui, `Yes! It should say “${realWord}”.`, true); finish(!miss && !helped); return; }
-        miss++; reshake(b); FX.chime('wrong');
-        if (miss >= 2) reveal(); else say(ui, 'That word is right. Look again.');
-      };
-      ui.$('ok').onclick = () => {
-        if (over || !R.live()) return;
-        if (!d) { FX.chime('right'); say(ui, 'Yes! Every word is right.', true); finish(!miss && !helped); return; }
-        miss++; reshake(ui.$('ok')); FX.chime('wrong');
-        if (miss >= 2) reveal(); else say(ui, 'One word is wrong. Find it.');
+      ui.$('tray').onclick = e => {
+        const b = e.target.closest('.entile'); if (!b || !R.live()) return;
+        if (+b.dataset.i === at()) {
+          done[at()] = 1; b.remove(); FX.chime('right'); g++;
+          ui.$('line').innerHTML = line(); say(ui, '');
+          const w = ui.$('line').querySelector(`[data-w="${k}:${d.gaps[g - 1]}"]`); if (w) FX.at(w, 12);
+          return next();
+        }
+        miss++; clean = false; reshake(b); FX.chime('wrong');
+        if (miss >= 2) { glowRight(); say(ui, 'This word goes in the glowing gap. Tap it.'); }
+        else say(ui, 'That word goes in another gap. Read the words around the glowing gap.');
       };
       ui.$('stuck').onclick = () => {
-        if (over || !R.live()) return;
-        helped = true; glow(d ? fake : ui.$('ok'));
-        openHelp(ui, ['Say this sentence in your head the way you learned it.', d ? 'The glowing word is wrong. Tap it.' : 'Every word is right here. Tap the glowing button.']);
+        if (!R.live()) return;
+        helped = true; clean = false; glowRight();
+        openHelp(ui, ['Read the sentence up to the glowing gap.', 'The glowing word goes there. Tap it.']);
       };
-      const goodTile = d ? s.toks.findIndex((t, i) => i !== d.i) : 0;
-      hook(ctx, L, 'spot', { k, fake: !!d, wrong: d ? '#ok' : '.entile[data-i="0"]', wrong2: `.entile[data-i="${goodTile}"]` });
-      want(d ? `.entile[data-i="${d.i}"]` : '#ok');
+      next();
     }
     function end() {
       const x = marks.filter(Boolean).length;
-      endCard(host, L, ctx, 'spot', '🔎', 'Sharp eyes!', `You checked all ${n} sentences. ${firstTime(x)} right first time.`);
+      endCard(host, L, ctx, 'gaps', '✍️', 'Gaps filled!', `You filled the gaps in all ${n} sentences. ${x === 0 ? 'You fixed every slip yourself.' : x === 1 ? '1 sentence was right first time.' : `${x} sentences were right first time.`}`);
     }
     sentence();
     return kit.stopAll;
@@ -432,5 +434,5 @@ window.ENPlay = (function () {
     return kit.stopAll;
   }
 
-  return { read, order, bubbles, spot, fade, quiz };
+  return { read, order, build, gaps, fade, quiz };
 })();
