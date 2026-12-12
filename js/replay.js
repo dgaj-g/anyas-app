@@ -8,7 +8,7 @@
   const STUCK = '<button class="btn soft small" id="stuck" type="button">Stuck? Show me</button>';
   const LETTERS = 'ABCDEFGH';
   /* A picture: 'ghs:<name>' is a hazard symbol, 'dg:<name>' a science diagram, anything else an emoji. alt is empty so a picture never says its own answer. */
-  const PIC = /^(ghs|dg|he):([a-z0-9-]+)$/;
+  const PIC = /^(ghs|dg|he|geo):([a-z0-9-]+)$/;   // 'geo:<name>' is a Geography map
   /* HE: 'he:pie' is the Eatwell pie drawn here from HE.PIE (no slice size is ever shown as a number); 'he:pie-N' greys every slice but N and marks it "?". Other he: pictures are ARASAAC pictograms. */
   const pieSrc = ask => { const G = (window.HE && window.HE.PIE) || [], cx = 300, cy = 215, R = 150; let a = -90 - (G.length ? G[0].share : 0) * 3.6, out = '';
     const pt = (deg, r) => [cx + r * Math.cos(deg * Math.PI / 180), cy + r * Math.sin(deg * Math.PI / 180)];
@@ -20,7 +20,7 @@
         out += `<circle cx="${tx2.toFixed(1)}" cy="${ty2.toFixed(1)}" r="26" fill="#2a1150"/><text x="${tx2.toFixed(1)}" y="${(ty2 + 11).toFixed(1)}" text-anchor="middle" font-family="Quicksand,sans-serif" font-weight="700" font-size="32" fill="#fff">?</text>`; }
       a = b; });
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 430">${out}</svg>`); };
-  const picSrc = m => m[1] === 'he' ? (/^pie(-[0-4])?$/.test(m[2]) ? pieSrc(m[2] === 'pie' ? -1 : +m[2].slice(4)) : `img/he/${m[2]}.png`) : `img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg`;
+  const picSrc = m => m[1] === 'geo' ? `img/geo/${m[2]}.svg` : m[1] === 'he' ? (/^pie(-[0-4])?$/.test(m[2]) ? pieSrc(m[2] === 'pie' ? -1 : +m[2].slice(4)) : `img/he/${m[2]}.png`) : `img/${m[1] === 'ghs' ? 'ghs' : 'sci'}/${m[2]}.svg`;
   /* French, Irish and Spanish: words in “…” are marked as that language, and a hyphenated word (dix-sept, t-ainm) never breaks at its hyphen. RE and Science text is only escaped. */
   const LANG = { french: 'fr', irish: 'ga', spanish: 'es' }[SUBJECT] || '';
   const KEYS = RE.KEYS || ['á', 'é', 'í', 'ó', 'ú'], TONGUE = RE.NAME || 'Irish';   // the accent buttons and the language's name for Spell it
@@ -276,7 +276,55 @@
       }
       show();
     }
-    function play() { const act = acts[a]; (act.kind === 'order' ? order : act.kind === 'match' ? match : act.kind === 'spell' ? spell : place)(act); }
+    /* Geography: tap the place on the map. One name at a time; no marks until every name has a place; right ones stay, wrong ones come round again. */
+    function tapmap(act) {
+      const M = RE.MAPS[act.map], n = act.items.length, given = Array(n).fill(null), sure = Array(n).fill(false);
+      let queue = act.items.map((x, i) => i), qi = 0, fails = 0, open = false;
+      const svg = live => { const used = {}; given.forEach((g, i) => { if (g != null) used[g] = sure[i] ? 'yes' : 'put'; });
+        const ds = M.regs.filter(g => g.dot), hitR = Math.max(22, Math.min(32, ...ds.map(p => Math.min(...ds.filter(q => q !== p).map(q => Math.hypot(p.dot[0] - q.dot[0], p.dot[1] - q.dot[1]) / 2)))));   /* a dot's tap area: as big as its nearest neighbour allows */
+        const placed = [], hit = (x, y, half) => placed.some(q => Math.abs(q[0] - x) < q[2] + half && Math.abs(q[1] - y) < 15);   /* two names never sit on top of each other */
+        const labs = act.items.map((it, i) => { if (!sure[i]) return ''; const g = M.regs[it.right], half = it.text.length * 4.3 + 4;
+          const x = Math.max(half, Math.min(M.w - half, g.c[0])), up = g.c[1] - 13, down = g.c[1] + 25;
+          const ys = g.dot ? (g.c[1] < 34 ? [down, up] : [up, down]) : [g.c[1] + 5, g.c[1] - 11, g.c[1] + 21];
+          const y = ys.find(v => v > 12 && v < M.h - 4 && !hit(x, v, half)) || ys[0]; placed.push([x, y, half]);
+          return `<text class="tlab" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(it.text)}</text>`; }).join('');
+        return `<svg class="tapmap" id="tapmap" viewBox="0 0 ${M.w} ${M.h}" style="aspect-ratio:${M.w}/${M.h}" role="group" aria-label="Map">${M.back}${M.regs.map((g, k) => { const c = 'treg' + (used[k] ? ' ' + used[k] : '') + (live && used[k] !== 'yes' ? ' live' : '');   /* a place she has used can be tapped again: only the marks settle it */
+          return g.dot ? `<g class="${c} tdot" data-b="${k}"><circle class="hit" cx="${g.dot[0]}" cy="${g.dot[1]}" r="${hitR}"/><circle class="pin" cx="${g.dot[0]}" cy="${g.dot[1]}" r="8"/></g>` : `<path class="${c}" data-b="${k}" d="${g.d}"/>`; }).join('')}${M.over || ''}${labs}</svg>`; };
+      const fit = () => { const run = () => { const m = document.getElementById('tapmap'); if (!m) return; m.style.maxHeight = '';
+        const over = document.documentElement.scrollHeight - innerHeight; if (over > 0) m.style.maxHeight = Math.max(170, m.getBoundingClientRect().height - over - 2) + 'px'; };
+        run(); requestAnimationFrame(run); };
+      function show() {
+        const idx = queue[qi], it = act.items[idx];
+        const ui = head(act, `<div class="tapbox" id="item"><p class="tapask"><span class="rn">${qi + 1} of ${queue.length}</span> Tap <b>${esc(it.text)}</b></p>${svg(true)}</div>`);
+        ui.ctl.innerHTML = `<div class="help" id="help" hidden></div><div class="duo"><button class="btn soft small" id="undo" type="button"${qi ? '' : ' hidden'}>Go back one</button>${STUCK}</div>`;
+        if (open || fails >= 2) openHelp(ui, helpFor(act));
+        tell(act, { item: qi, items: queue.length, map: act.map }); want(it.right); fit();
+        ui.pic.querySelector('#tapmap').onclick = e => {
+          const g = e.target.closest('[data-b]'); if (!g || !R.live() || !g.classList.contains('live')) return;
+          given[idx] = +g.dataset.b; FX.chime('place'); qi++;
+          if (qi < queue.length) show(); else marks();
+        };
+        ui.ctl.onclick = e => {
+          const b = e.target.closest('button'); if (!b || !R.live()) return;
+          if (b.id === 'stuck') { open = true; openHelp(ui, helpFor(act)); return fit(); }
+          if (b.id === 'undo' && qi) { qi--; given[queue[qi]] = null; FX.chime('tap'); show(); }
+        };
+      }
+      function marks() {
+        const res = RE.mark(act, given), wrong = queue.filter(i => !res[i]), right = n - wrong.length;
+        res.forEach((ok, i) => { sure[i] = ok; if (!ok) given[i] = null; });
+        if (!wrong.length) { won(head(act, `<div class="tapbox" id="item">${svg(false)}</div>`), act, 'Every place is right.'); return fit(); }
+        fails++;
+        const ui = head(act, `<div class="tapbox" id="item"><p class="tapask"><b>${right} of ${n}</b></p>${svg(false)}</div>`);
+        ui.ctl.innerHTML = `<p class="verdict bad">${right ? `${right} of ${n} ${are(right)} right.` : 'None are right yet.'}</p>
+          <button class="btn go" id="next" type="button">${wrong.length === 1 ? (right ? 'Try the other one again' : 'Try it again') : right ? `Try the other ${wrong.length} again` : 'Try them again'}</button>`;
+        tell(act, { marks: true, wrong: wrong.length }); want(null); fit();
+        FX.chime('wrong'); reshake(ui.pic.querySelector('#item'));
+        ui.ctl.querySelector('#next').onclick = () => { if (!R.live()) return; queue = wrong; qi = 0; show(); };
+      }
+      show();
+    }
+    function play() { const act = acts[a]; (act.kind === 'tap' ? tapmap : act.kind === 'order' ? order : act.kind === 'match' ? match : act.kind === 'spell' ? spell : place)(act); }
     play();
     return R.stop;
   }
@@ -335,6 +383,7 @@
   if (window.SCI) window.SCIPlay = makePlay(window.SCI, 'science');
   if (window.FR) window.FRPlay = makePlay(window.FR, 'french');
   if (window.HE) window.HEPlay = makePlay(window.HE, 'he');
+  if (window.GEO) window.GEOPlay = makePlay(window.GEO, 'geography');
   if (window.GA) window.GAPlay = makePlay(window.GA, 'irish');
   if (window.ES) window.ESPlay = makePlay(window.ES, 'spanish');
 })();

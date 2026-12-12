@@ -59,6 +59,9 @@
   var HE_TOPICS = { hyg: 'Hygiene and safety', equip: 'Equipment and the cooker', eat: 'The Eatwell Guide', aid: 'First aid', hexam: 'Exam practice' };
   var HE_ORDER = { hyg: 1900, equip: 2000, eat: 2100, aid: 2200, hexam: 2300 };
   function isHE(a) { return !!a && a.subject === 'he'; }
+  /* Geography lesson ids are grouped under their own key too. Map data: Natural Earth, and © OpenStreetMap contributors. */
+  var GEO_TOPICS = { world: 'Our amazing world', uk: 'About the UK', rivers: 'Rivers', gexam: 'Exam practice' };
+  function isGEO(a) { return !!a && a.subject === 'geography'; }
   /* Irish lesson ids are grouped under their own key too */
   var GA_TOPICS = { seomra: 'Items in the classroom', orduithe: 'Classroom orders', beannachtai: 'Greetings', frasai: 'Useful Irish for the classroom', uimhreacha: 'Numbers 1 to 100', am: 'Cén t-am é?', litriu: 'Spelling' };
   var GA_ORDER = { seomra: 2500, orduithe: 2600, beannachtai: 2700, frasai: 2800, uimhreacha: 2900, am: 3000, litriu: 3100 };
@@ -71,12 +74,13 @@
   var EN_TOPICS = { learn: 'Learn your three paragraphs' };
   var EN_ORDER = { lucy: 1, edmund: 2, peter: 3, all: 50 };
   function isEN(a) { return !!a && a.subject === 'english'; }
-  function groupKey(a) { return isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : isHE(a) ? 'he:' + a.topic + ':' + a.lesson : isGA(a) ? 'ga:' + a.topic + ':' + a.lesson : isES(a) ? 'es:' + a.topic + ':' + a.lesson : isEN(a) ? 'en:' + a.topic + ':' + a.lesson : a.lesson; }
+  function groupKey(a) { return isGEO(a) ? 'geo:' + a.topic + ':' + a.lesson : isFR(a) ? 'fr:' + a.topic + ':' + a.lesson : isHE(a) ? 'he:' + a.topic + ':' + a.lesson : isGA(a) ? 'ga:' + a.topic + ':' + a.lesson : isES(a) ? 'es:' + a.topic + ':' + a.lesson : isEN(a) ? 'en:' + a.topic + ':' + a.lesson : a.lesson; }
   function slipLabel(d, a) {
     if (isRE(a)) return 'RE: ' + (d.lessonTitle || a.lessonTitle || 'a religion question');
     if (isSCI(a)) return 'Science: ' + (d.lessonTitle || a.lessonTitle || 'a science question');
     if (isFR(a)) return 'French: ' + (d.lessonTitle || a.lessonTitle || 'a French question');
     if (isHE(a)) return 'HE: ' + (d.lessonTitle || a.lessonTitle || 'an HE question');
+    if (isGEO(a)) return 'Geography: ' + (d.lessonTitle || a.lessonTitle || 'a Geography question');
     if (isGA(a)) return 'Irish: ' + (d.lessonTitle || a.lessonTitle || 'an Irish question');
     if (isES(a)) return 'Spanish: ' + (d.lessonTitle || a.lessonTitle || 'a Spanish question');
     if (isEN(a)) return 'English: ' + (d.lessonTitle || a.lessonTitle || 'an English question');
@@ -93,6 +97,7 @@
     if (isSCI(a)) return 'Science, ' + (SCI_TOPICS[a.topic] || 'science') + ': ' + t;
     if (isFR(a)) return 'French, ' + (FR_TOPICS[a.topic] || 'French') + ': ' + t;
     if (isHE(a)) return 'HE, ' + (HE_TOPICS[a.topic] || 'HE') + ': ' + t;
+    if (isGEO(a)) return 'Geography, ' + (GEO_TOPICS[a.topic] || 'Geography') + ': ' + t;
     if (isGA(a)) return 'Irish, ' + (GA_TOPICS[a.topic] || 'Irish') + ': ' + t;
     if (isES(a)) return 'Spanish, ' + (ES_TOPICS[a.topic] || 'Spanish') + ': ' + t;
     if (isEN(a)) return 'English, ' + (EN_TOPICS[a.topic] || 'English') + ': ' + t;

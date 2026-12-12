@@ -36,7 +36,10 @@
   const ENGLISH = {};
   EN.TOPICS.forEach(T => { ENGLISH[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => EN.lesson(T.id, id), stages: l => l.stages, num: l => l.num, labels: T.labels,
     run: (stage, host, L, ctx) => ENPlay[stage](host, L, ctx) }; });
-  const BOOK = { maths: MATHS, science: SCIENCE, re: RELIGION, french: FRENCH, he: HEBOOK, irish: IRISH, spanish: SPANISH, english: ENGLISH };
+  const GEOBOOK = {};
+  GEO.TOPICS.forEach(T => { GEOBOOK[T.id] = { title: T.title, icon: T.icon, blurb: T.blurb, lessons: T.lessons, find: id => GEO.lesson(T.id, id), stages: l => l.stages, num: l => l.num,
+    run: (stage, host, L, ctx) => GEOPlay[stage === 'try' ? 'tryIt' : stage](host, L, ctx) }; });
+  const BOOK = { geography: GEOBOOK, maths: MATHS, science: SCIENCE, re: RELIGION, french: FRENCH, he: HEBOOK, irish: IRISH, spanish: SPANISH, english: ENGLISH };
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const topic = (sid, tid) => has(BOOK, sid) && has(BOOK[sid], tid) ? BOOK[sid][tid] : null;
   const subjectName = sid => SUBJECTS.find(x => x[0] === sid)[1];

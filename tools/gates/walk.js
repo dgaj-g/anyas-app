@@ -538,6 +538,7 @@ const SUBS = { re: { id: 're', C: require('../../js/re.js'), name: 'RE', pre: 'r
   he: { id: 'he', C: require('../../js/he.js'), name: 'HE', pre: 'he-', bad: /HE, HE|undefined|\[object/ },
   irish: { id: 'irish', C: require('../../js/ga.js'), name: 'Irish', pre: 'ga-', bad: /Irish, Irish|undefined|\[object/ },
   spanish: { id: 'spanish', C: require('../../js/es.js'), name: 'Spanish', pre: 'es-', bad: /Spanish, Spanish|undefined|\[object/ },
+  geography: { id: 'geography', C: require('../../js/geo.js'), name: 'Geography', pre: 'geo-', bad: /Geography, Geography|undefined|\[object/ },
   english: { id: 'english', C: require('../../js/en.js'), name: 'English', pre: 'en-', bad: /English, English|undefined|\[object|⟦|⟧/ } };
 let SB = SUBS.re, REC = SB.C;           // the subject being walked: RE and Science share one player
 const useSub = id => { SB = SUBS[id]; REC = SB.C; };
@@ -654,6 +655,36 @@ async function reAct(name, k, q, mode, look) {
       await shot('-again'); await typeIn(st.a); await tap('#ok');
     }
     must(await good(), `${name}: the right spellings were marked the wrong way`);
+  } else if (q.kind === 'tap') {
+    const n = q.items, wrongAt = mode === 'wrong' ? 0 : -1;
+    /* a real tap at the middle of the place: it must land on that place, and a dot must be big enough for a finger */
+    const hit = async k => { const o = await p.evaluate(k => { const M = GEO.MAPS[window.__q.map], g = M.regs[k], svg = document.querySelector('#tapmap'), m = svg.getScreenCTM(), pt = svg.createSVGPoint();
+        pt.x = (g.dot || g.c)[0]; pt.y = (g.dot || g.c)[1]; const s = pt.matrixTransform(m), el = document.elementFromPoint(s.x, s.y), r = el && el.closest('[data-b]');
+        return { x: s.x, y: s.y, ok: !!r && +r.dataset.b === k, name: g.n, size: g.dot ? 2 * +svg.querySelector('[data-b="' + k + '"] .hit').getAttribute('r') * m.a : 99, inView: s.y > 0 && s.y < innerHeight && s.x > 0 && s.x < innerWidth, regs: M.regs.length }; }, k);
+      must(o.ok && o.inView, `${name}: a tap on the middle of ${o.name} does not land on it`); must(o.size >= 30, `${name}: the dot for ${o.name} is only ${Math.round(o.size)} px across`);
+      await p.mouse.click(o.x, o.y); return o; };
+    const regsN = await p.evaluate(() => GEO.MAPS[window.__q.map].regs.length);
+    for (let i = 0; i < n; i++) {
+      must((await txt('.rn')) === `${i + 1} of ${n}`, `${name}: the item count says "${await txt('.rn')}"`);
+      must(/^\d+ of \d+ Tap \S/.test((await txt('.tapask')).replace(/\s+/g, ' ')), `${name}: the line says "${await txt('.tapask')}"`);
+      if (i === 0) { must(!(await p.$eval('#undo', e => !e.hidden)), `${name}: "Go back one" shows on the first one`); await shot(''); }
+      if (i === 1 && mode !== 'wrong') { await tap('#stuck'); must((await rhelp()) === 3, `${name}: Stuck does not show three steps`); await shot('-stuck'); }
+      if (i === 1) { await tap('#undo'); await sleep(60); must((await txt('.rn')) === `1 of ${n}`, `${name}: "Go back one" did not go back`); const s0 = await rstate(); await hit(wrongAt === 0 ? (s0.a + 1) % regsN : s0.a); await sleep(40); }
+      const now = await rstate(); await hit(i === wrongAt ? (now.a + 1) % regsN : now.a); await sleep(30);
+    }
+    if (mode === 'wrong') {
+      await p.waitForSelector('.verdict', { visible: true, timeout: 5000 });
+      must((await rgood()) === 'bad', `${name}: a wrong place was marked the wrong way (it said Yes)`);
+      must((await txt('.verdict')) === `${n - 1} of ${n} are right.`, `${name}: the tally says "${await txt('.verdict')}"`);
+      must((await p.$$eval('.tapmap .tlab', e => e.length)) === n - 1, `${name}: the right places are not named on the map`);
+      await shot('-tally'); await tap('#next'); await sleep(80);
+      must((await txt('.rn')) === '1 of 1', `${name}: the wrong one did not come back`);
+      await shot('-again'); const st = await rstate(); await hit(st.a);
+    }
+    must(await good(), `${name}: the right places were marked the wrong way`);
+    must((await p.$$eval('.tapmap .tlab', e => e.length)) === n, `${name}: the finished map does not name every place`);
+    must(await p.evaluate(() => { const b = [...document.querySelectorAll('.tapmap .tlab')].map(e => e.getBoundingClientRect()), v = document.querySelector('.tapmap').getBoundingClientRect();
+      return b.every((r, i) => r.left >= v.left - 1 && r.right <= v.right + 1 && b.every((s, j) => j <= i || r.right < s.left || s.right < r.left || r.bottom < s.top || s.bottom < r.top)); }), `${name}: names on the finished map overlap or run off it`);
   } else {
     const n = q.items; let wrongAt = mode === 'wrong' ? 0 : -1;
     for (let i = 0; i < n; i++) {
@@ -751,7 +782,7 @@ async function re(first) {
     if (!L.mix && L.stages.indexOf('see') >= 0) {
       await section(`${SB.pre}${L.id}-see`, () => reSee(T, L, look));
       await section(`${SB.pre}${L.id}-try`, () => reTry(T, L, mode, look));
-      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he' || SB.id === 'irish' || SB.id === 'spanish' || SB.id === 'english') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
+      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he' || SB.id === 'geography' || SB.id === 'irish' || SB.id === 'spanish' || SB.id === 'english') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
     }
     await section(`${SB.pre}${L.id}-quiz`, async () => {
       must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `${SB.name} ${L.id}: a clean quiz did not score full marks`);
@@ -1237,6 +1268,10 @@ async function walk(browser, w, h, first) {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     useSub('spanish'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
   }
+  if (process.env.ONLY === 'geo') {
+    const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
+    useSub('geography'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
+  }
   if (process.env.ONLY === 'english') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     useSub('english'); await english(first); await t.close(); if (first || w > 1000) await dadEN(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
@@ -1251,7 +1286,7 @@ async function walk(browser, w, h, first) {
     await p.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await stop('home', { wait: 1600, long: true });
     must((await txt('.hello')).replace(/\s+/g, ' ') === 'Hi Anya,what would you like help with today?' || /Hi Anya,\s*what would you like help with today\?/.test(await txt('.hello')), 'home greeting is wrong: ' + await txt('.hello'));
     must((await p.$$eval('.subject span:last-child', e => e.map(x => x.textContent.trim()).join(','))) === 'Maths,English,Science,Geography,History,French,HE,RE,Irish,Spanish', 'home subjects are wrong');
-    await tap('.subject[href="#/s/geography"]'); await stop('subject-soon', { wait: 700 }); await tap('.soon a.btn'); await sleep(500);
+    await tap('.subject[href="#/s/history"]'); await stop('subject-soon', { wait: 700 }); await tap('.soon a.btn'); await sleep(500);
     await tap('.subject[href="#/s/maths"]'); await stop('maths', { wait: 900 }); await tap('a.card'); await stop('lessons', { wait: 1100 });
   });
   for (const id of [1, 2, 3, 4]) {

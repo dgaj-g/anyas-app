@@ -2,3 +2,4 @@ walk-out/
 .DS_Store
 walk-out.log
 walk-*/
+walk-*.log

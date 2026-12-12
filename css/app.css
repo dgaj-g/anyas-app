@@ -731,3 +731,15 @@ button.grp.tapnum { justify-content: center; min-width: 48px; min-height: 48px; 
 }
 @media (min-width: 700px) { .endock { margin: 8px -24px -24px; padding: 12px 16px calc(14px + var(--sab)); } .en .enpad { gap: 6px; } .en .enpad .key { min-height: 54px; font-size: 24px; } .en .enpad .enstuck { font-size: 16px; } .encard .para { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { .en .w.now .wb, .enslot, .enbub, .enchain li, .enchunk, .enbig { animation: none; } }
+
+/* Geography: tap the place on the map */
+.tapbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; padding: 12px 8px; border-radius: 24px; background: #fff; box-shadow: 0 3px 0 rgba(30,11,58,.18); }
+.tapask { margin: 0; font: 700 clamp(19px, 5.2vw, 24px)/1.25 Quicksand, sans-serif; color: var(--ink, #1e0b3a); text-align: center; }
+.tapask .rn { font-weight: 600; font-size: .7em; opacity: .7; margin-right: 6px; }
+.tapmap { display: block; width: auto; height: auto; max-width: 100%; max-height: min(54vh, 520px); border-radius: 14px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+.tapmap .treg { fill: #f3e9d2; stroke: #6b5a8c; stroke-width: 1.2; stroke-linejoin: round; }
+.tapmap .treg.live { cursor: pointer; } .tapmap .treg.live:hover { fill: #ffe3a6; }
+.tapmap .treg.put { fill: #c9b8f0; } .tapmap .treg.yes { fill: #8fd9a3; }
+.tapmap .tdot .hit { fill: transparent; stroke: none; } .tapmap .tdot .pin { fill: #fff; stroke: #4b2a8a; stroke-width: 3; }
+.tapmap .tdot.live:hover .pin { fill: #ffe3a6; } .tapmap .tdot.put .pin { fill: #7b55d6; } .tapmap .tdot.yes .pin { fill: #2fa858; stroke: #17642f; }
+.tapmap .tlab { font: 700 14px Quicksand, sans-serif; fill: #14401f; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
