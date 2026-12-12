@@ -38,7 +38,7 @@ const norm = s => toks(s).join(' ');
 /* A "row" is one line of the notes. Lines that hold several separate facts are split, so a pair cannot borrow from two of them. */
 const MULTI = { 'acid.ph.table': /\.\s+/, 'dg.ph-scale': /\.\s+/, 'for.scenes': /\.\s+/, 'sep.which': /\.\s+/, 'acid.subs': /,\s+/, 'acid.home': /;\s+|:\s+/, 'acid.ph.below7': /\.\s+/, 'sep.fil.where': / and the /,
   'for.arrows.speed': /\.\s+/, 'sol.nail': / but /, 'sol.lemonade': /\.\s+/, 'for.box': / and the /, 'acid.care': /\.\s+/, 'acid.sting.bee': /\.\s+/, 'acid.sting.wasp': /\.\s+/, 'dg.filtration-letters': /\.\s+/, 'dg.evaporation-letters': /\.\s+/,
-  'for.wmg.units': /,\s+| and /, 'for.inv.para': / and you /, 'for.inv.mat': /,\s+/, 'dg.wm-graph': /\.\s+/, 'dg.for-table': /\.\s+/, 'dg.fall-steady': /\.\s+/, 'dg.fall-fast': /\.\s+/ };
+  'for.wmg.units': /,\s+| and /, 'for.inv.para': / and you /, 'for.inv.mat': /,\s+/, 'dg.wm-graph': /\.\s+/, 'dg.for-table': /\.\s+/, 'dg.fall-steady': /\.\s+/, 'dg.fall-fast': /\.\s+/, 'dg.fall-slow': /\.\s+/, 'dg.para-table': /\.\s+/, 'for.ps.times': /\.\s+/, 'for.ps.odd.eg': /\.\s+/ };
 const TABLES = ['acid.ph.table', 'dg.ph-scale', 'for.scenes', 'sep.which', 'acid.subs', 'acid.home'];
 const rowsOf = ids => ids.flatMap(id => (MULTI[id] ? line(id).split(MULTI[id]) : [line(id)]).map(t => new Set(toks(t).map(stem))));
 const inOneRow = (text, rows, own) => { const ws = words(text).map(stem).filter(s => !own.has(s)); return rows.some(r => ws.every(s => r.has(s))); };
@@ -67,9 +67,22 @@ function tableQ(d, q0) { const q = q0.replace(/^Look at the table\. /, ''), get 
   if ((m = /^How much more force did the (.+) need than the (.+)\?$/.exec(q)) && get(m[1]) && get(m[2])) { const a = get(m[1])[1], b = get(m[2])[1];
     return { a: `${a - b} N`, unit: 'N', why: `${a} N − ${b} N = ${a - b} N`, card: `${a - b} N more. The ${m[1]} needed ${a} N and the ${m[2]} needed ${b} N.` }; }
   return null; }
-function fallQ(d, q) { const st = d.state === 'steady';
-  if (/^Look at the diagram\. Which force is bigger\?$/.test(q)) return { a: st ? 'They are the same size' : 'The weight' };
-  if (/^Look at the diagram\. How is this object moving\?$/.test(q)) return { a: st ? 'Falling at a steady speed' : 'Speeding up' };
+function fallQ(d, q) { const st = d.state === 'steady', sl = d.state === 'slow';
+  if (/^Look at (the|this) diagram\. Which force is bigger\?$/.test(q)) return { a: st ? 'They are the same size' : sl ? 'The air resistance' : 'The weight' };
+  if (/^Look at (the|this) diagram\. How is (this object|the parachute) moving\?$/.test(q)) return { a: st ? 'Falling at a steady speed' : sl ? 'Slowing down' : 'Speeding up' };
+  return null; }
+/* the class parachute table, and averages of three times, worked out again */
+const dp1 = x => (Math.round(x * 10) / 10).toFixed(1);
+function paraQ(d, q0) { const q = q0.replace(/^Look at the table\. /, ''), the = r => `The ${r[0]} cm parachute`; let m;
+  if ((m = /^Which parachute took the (longest|shortest) time to fall\?$/.exec(q))) { const vs = d.rows.map(r => r[1]), x = m[1] === 'longest' ? Math.max(...vs) : Math.min(...vs), w = d.rows.filter(r => r[1] === x);
+    return w.length === 1 ? { a: the(w[0]), names: d.rows.map(the) } : null; }
+  if ((m = /^What was the average time for the (\d+) cm parachute\?$/.exec(q)) && d.rows.find(r => r[0] === +m[1])) return { a: `${dp1(d.rows.find(r => r[0] === +m[1])[1])} s`, unit: 's' };
+  return null; }
+function timesQ(q) { let m;
+  if ((m = /^Times: ([\d.]+) s, ([\d.]+) s and ([\d.]+) s\. What is the average\?$/.exec(q))) { const v = m.slice(1, 4).map(Number); return { a: `${dp1((v[0] + v[1] + v[2]) / 3)} s`, unit: 's', why: `(${m[1]} + ${m[2]} + ${m[3]}) ÷ 3 = ${dp1((v[0] + v[1] + v[2]) / 3)} s` }; }
+  if ((m = /^Times: ([\d.]+) s, ([\d.]+) s and ([\d.]+) s\. Which is the odd result\?$/.exec(q))) { const t = m.slice(1, 4), v = t.map(Number), far = v.map((x, i) => Math.min(...v.filter((_, j) => j !== i).map(y => Math.abs(x - y)))), mx = Math.max(...far), w = t.filter((_, i) => far[i] === mx);
+    return w.length === 1 && mx >= 0.5 ? { a: `${w[0]} s` } : null; }
+  if ((m = /^Leave out ([\d.]+) s\. What is the average of ([\d.]+) s and ([\d.]+) s\?$/.exec(q))) { const r = dp1((+m[2] + +m[3]) / 2); return { a: `${r} s`, unit: 's', why: `(${m[2]} + ${m[3]}) ÷ 2 = ${r} s` }; }
   return null; }
 function implied(q) {
   const set = new Set(), low = fold(q); let m; const reN = /\bph (\d+)(?! to)\b/g;
@@ -222,15 +235,19 @@ function check(TOPICS, o) {
           else if (/^Which ink has the most dyes\?$/.test(e.q)) right = only(cnt);
           if (right === undefined) R('a chromatogram question the checker does not know');
           else { verified = true; if (e.a !== right) R('the picture says ' + right); e.w.forEach(x => { if (x === right) R('a wrong answer is right: ' + x); }); }
-        } else if (d && (d.type === 'wm' || d.type === 'ftable' || d.type === 'fall')) {
-          const r = d.type === 'wm' ? graphQ(d, e.q) : d.type === 'ftable' ? tableQ(d, e.q) : fallQ(d, e.q);
-          if (!r) R(`a ${d.type === 'wm' ? 'graph' : d.type === 'ftable' ? 'results table' : 'diagram'} question the checker does not know`);
+        } else if (d && (d.type === 'wm' || d.type === 'ftable' || d.type === 'fall' || d.type === 'ptable')) {
+          const r = d.type === 'wm' ? graphQ(d, e.q) : d.type === 'ftable' ? tableQ(d, e.q) : d.type === 'ptable' ? paraQ(d, e.q) : fallQ(d, e.q);
+          if (!r) R(`a ${d.type === 'wm' ? 'graph' : /table/.test(d.type) ? 'results table' : 'diagram'} question the checker does not know`);
           else { verified = true; if (e.a !== r.a) R('the picture says ' + r.a);
             if (r.why && e.why !== r.why) R(`the why should be “${r.why}”: ${e.why}`);
             e.w.forEach(x => { if (x === r.a) R('a wrong answer is right: ' + x);
-              if (r.unit && !new RegExp('^\\d+ ' + r.unit + '$').test(x)) R(`a wrong answer must be a different number of ${r.unit}: ${x}`);
+              if (r.unit && !new RegExp('^\\d+(\\.\\d)? ' + r.unit + '$').test(x)) R(`a wrong answer must be a different number of ${r.unit}: ${x}`);
               if (r.names && !r.names.includes(x)) R('a wrong answer must be another object in the table: ' + x); }); }
         }
+        if (!verified && /^(Times: |Leave out )/.test(e.q)) { const r = timesQ(e.q);
+          if (!r) R('a times question the checker does not know');
+          else { verified = true; if (e.a !== r.a) R('the sum gives ' + r.a); if (r.why && e.why !== r.why) R(`the why should be “${r.why}”: ${e.why}`);
+            e.w.forEach(x => { if (x === r.a) R('a wrong answer is right: ' + x); if (r.unit && !/^\d+\.\d s$/.test(x)) R('a wrong answer must be a different time: ' + x); }); } }
         if (!verified && (m = WMG.exec(e.q))) { const mm = +m[1], right = `${mm * G} N`; verified = true;
           if (G !== 10) R(`g on Earth must be 10 N/kg in this topic (her notes say ${G})`);
           if (e.a !== right) R(`W = mg gives ${right}`);
@@ -414,6 +431,11 @@ const PLANTS = [
   ['a mass matched to the wrong weight', 'RECOMPUTE', Ts => { const h = tryOf(Ts, t => t.kind === 'match' && t.pairs.some(p => /^\d+ kg$/.test(p[0]))); const a = h.t.pairs[0][1]; h.t.pairs[0][1] = h.t.pairs[1][1]; h.t.pairs[1][1] = a; }],
   ['table forces out of order', 'RECOMPUTE', Ts => { const h = tryOf(Ts, t => t.kind === 'order' && t.items.every(x => /: \d+ N$/.test(x))); const a = h.t.items[0]; h.t.items[0] = h.t.items[1]; h.t.items[1] = a; }],
   ['the steady-speed answer on the speeding-up diagram', 'RECOMPUTE', Ts => swap(item(Ts, e => e.pic === 'dg:fall-fast' && /moving\?$/.test(e.q)))],
+  ['the speeding-up answer on the slowing-down diagram', 'RECOMPUTE', Ts => swap(item(Ts, e => e.pic === 'dg:fall-slow' && /moving\?$/.test(e.q)))],
+  ['a wrong average of three times', 'RECOMPUTE', Ts => swap(item(Ts, e => /^Times: .* average\?$/.test(e.q)))],
+  ['a wrong working for an average', 'RECOMPUTE', Ts => { const h = item(Ts, e => /^Leave out /.test(e.q)); h.e.why = h.e.why.replace('= 2.1 s', '= 2.2 s'); }],
+  ['the wrong odd result', 'RECOMPUTE', Ts => swap(item(Ts, e => /^Times: .* odd result\?$/.test(e.q)))],
+  ['the wrong parachute named from the table', 'RECOMPUTE', Ts => swap(item(Ts, e => e.pic === 'dg:para-table' && /longest/.test(e.q)))],
   ['the measured variable put in the change box', 'ROW', Ts => { const h = tryOf(Ts, t => t.kind === 'sort' && t.bins[0] === 'Change'); h.t.items.find(x => x[0] === 'The time it takes to fall')[1] = 0; }],
   ['the word teacher', 'SHAPE', Ts => { item(Ts, plain).e.why = 'Ask your teacher.'; }]
 ];

@@ -183,7 +183,31 @@
   "for.inv.para.same": "Keep these the same: the height it is dropped from, the object hanging from it, the material of the parachute and the length of the strings.",
   "for.inv.mat": "To find out how the material of a parachute affects the time it takes to fall, change the material and keep the surface area the same.",
   "for.inv.timer": "Measure the time it takes to fall with a timer, in seconds (s).",
-  "for.inv.repeat": "Repeat each measurement three times and calculate the mean."
+  "for.inv.repeat": "Repeat each measurement three times and calculate the mean.",
+  "for.ps.change": "In the parachute investigation the one thing you change is the size of the parachute.",
+  "for.ps.measure": "In the parachute investigation you measure the time it takes to fall, in seconds.",
+  "for.ps.same": "Keep these the same: the drop height, the paper clip, the string length, the number of strings, the type of plastic, the shape of the parachute, the same person timing, no fans or open windows.",
+  "for.ps.one": "A fair test means only changing one thing and keeping everything else the same. Then you know that is what made the difference.",
+  "for.ps.drop": "Drop each parachute from 2 m high. Let go of the parachute, do not throw it.",
+  "for.ps.watch": "Start the stopwatch when you let go. Stop it when the parachute hits the floor.",
+  "for.ps.three": "Do each parachute 3 times and work out the average. This makes your results more reliable.",
+  "for.ps.avg": "To work out the average, add up the times, then divide by how many there are. The average is also called the mean.",
+  "for.ps.avg.eg": "For the 20 cm parachute the times were 1.1 s, 1.0 s and 1.2 s: (1.1 + 1.0 + 1.2) ÷ 3 = 1.1 s.",
+  "for.ps.odd": "An odd result is one time that is very different from the others. Leave it out of the average and do that drop again.",
+  "for.ps.react": "It takes time to press the stopwatch. This is called reaction time. Watch carefully and be ready.",
+  "for.ps.graph": "On the graph, the size of the parachute goes along the bottom (x-axis) and the average time goes up the side (y-axis).",
+  "for.ps.result": "The bigger the parachute, the longer it takes to fall. This is because a bigger parachute has more air resistance.",
+  "for.ps.weight": "Weight is gravity pulling the parachute down. The weight stays the same all the way down.",
+  "for.ps.air": "Air resistance is the air pushing the parachute up. It gets bigger when the parachute goes faster, and when the parachute is bigger.",
+  "for.ps.s1": "Before the parachute opens, the weight is bigger than the air resistance, so the parachute speeds up.",
+  "for.ps.s2": "When the parachute opens it catches lots of air. Now the air resistance is bigger than the weight, so the parachute slows down.",
+  "for.ps.s3": "As the parachute slows down, the air resistance gets smaller until it is the same as the weight. The forces are balanced, so the parachute falls at a steady speed.",
+  "for.ps.notup": "When the air resistance is bigger than the weight, the parachute does not go back up. It is still falling, just more slowly.",
+  "for.ps.only": "The weight arrow is the same in all three pictures. Only the air resistance changes.",
+  "for.ps.big": "A bigger parachute catches more air, so it has more air resistance. It slows down more and falls more slowly, so it takes longer to reach the floor.",
+  "for.ps.times": "The 30 cm parachute took 1.5 s, 1.6 s and 1.4 s. The 50 cm parachute took 2.6 s, 2.5 s and 2.7 s. The 40 cm parachute took 2.0 s, 1.2 s and 2.2 s.",
+  "for.ps.odd.eg": "For the 40 cm parachute, 1.2 s is the odd result. It is much smaller than the other two times. It is left out of the average: (2.0 + 2.2) ÷ 2 = 2.1 s.",
+  "for.ps.odd.why": "If one time is much smaller than the others, maybe the parachute did not open."
  },
  "dg": {
   "cyl-eye": {
@@ -375,6 +399,32 @@
   "fall-fast": {
    "type": "fall",
    "state": "fast"
+  },
+  "fall-slow": {
+   "type": "fall",
+   "state": "slow"
+  },
+  "para-table": {
+   "type": "ptable",
+   "title": "Parachute results from a class",
+   "rows": [
+    [
+     20,
+     1.1
+    ],
+    [
+     30,
+     1.5
+    ],
+    [
+     40,
+     2.1
+    ],
+    [
+     50,
+     2.6
+    ]
+   ]
   }
  },
  "dgFacts": {
@@ -394,8 +444,20 @@
   "wm-graph": "This graph shows weight in newtons (N) up the side and mass in kilograms (kg) along the bottom. 1 kg has a weight of 10 N. 2 kg has a weight of 20 N. 3 kg has a weight of 30 N. 4 kg has a weight of 40 N. 5 kg has a weight of 50 N.",
   "for-table": "This results table shows the force needed to pull each object along a desk. Pencil case: 2 N. Shoe: 3 N. Book: 5 N. School bag: 8 N.",
   "fall-steady": "The air resistance arrow points up and the weight arrow points down. The two arrows are the same length.",
-  "fall-fast": "The air resistance arrow points up and the weight arrow points down. The weight arrow is longer than the air resistance arrow."
+  "fall-fast": "The air resistance arrow points up and the weight arrow points down. The weight arrow is longer than the air resistance arrow.",
+  "fall-slow": "The air resistance arrow points up and the weight arrow points down. The air resistance arrow is longer than the weight arrow.",
+  "para-table": "This results table shows the average time each parachute took to fall. The 20 cm parachute: 1.1 s. The 30 cm parachute: 1.5 s. The 40 cm parachute: 2.1 s. The 50 cm parachute: 2.6 s."
  },
  "rows": {},
- "sheetOnly": []
+ "sheetOnly": [
+  "haz.why.danger",
+  "haz.why.eye",
+  "sep.distillate",
+  "for.para.time",
+  "for.inv.fair",
+  "for.inv.para",
+  "for.inv.para.same",
+  "for.inv.timer",
+  "for.inv.repeat"
+ ]
 }
