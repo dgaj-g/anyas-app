@@ -539,6 +539,7 @@ const SUBS = { re: { id: 're', C: require('../../js/re.js'), name: 'RE', pre: 'r
   irish: { id: 'irish', C: require('../../js/ga.js'), name: 'Irish', pre: 'ga-', bad: /Irish, Irish|undefined|\[object/ },
   spanish: { id: 'spanish', C: require('../../js/es.js'), name: 'Spanish', pre: 'es-', bad: /Spanish, Spanish|undefined|\[object/ },
   geography: { id: 'geography', C: require('../../js/geo.js'), name: 'Geography', pre: 'geo-', bad: /Geography, Geography|undefined|\[object/ },
+  history: { id: 'history', C: require('../../js/hist.js'), name: 'History', pre: 'hist-', bad: /History, History|undefined|\[object/ },
   english: { id: 'english', C: require('../../js/en.js'), name: 'English', pre: 'en-', bad: /English, English|undefined|\[object|⟦|⟧/ } };
 let SB = SUBS.re, REC = SB.C;           // the subject being walked: RE and Science share one player
 const useSub = id => { SB = SUBS[id]; REC = SB.C; };
@@ -626,7 +627,7 @@ async function reAct(name, k, q, mode, look) {
     await tap('#check'); must(await good(), `${name}: the right pairs were marked the wrong way`);
   } else if (q.kind === 'spell') {
     /* Irish and Spanish Spell it: typed for real, one accent (or ñ) put in with its button, Enter used once, Go back one, Stuck shows the start, a wrong one comes back crossed out */
-    const n = q.items, wrongAt = mode === 'wrong' ? 0 : -1;
+    const n = q.items, wrongAt = mode === 'wrong' ? 0 : -1, bad = a => (REC.WRITE ? 'zzz' : a + 'x');   /* History forgives one slipped letter in a long word, so its wrong answer is plainly wrong */
     const typeIn = async (v, fadaBtn) => { await p.$eval('#spellin', e => { e.value = ''; e.dispatchEvent(new Event('input')); }); await p.focus('#spellin');
       const f = fadaBtn ? [...v].findIndex(ch => /[áéíóúñ]/.test(ch)) : -1;
       if (f < 0) await p.keyboard.type(v); else { await p.keyboard.type(v.slice(0, f)); await tap(`.fada[data-f="${v[f]}"]`); await p.keyboard.type(v.slice(f + 1)); }
@@ -637,12 +638,13 @@ async function reAct(name, k, q, mode, look) {
       const box = await p.$eval('#spellin', e => ({ size: parseFloat(getComputedStyle(e).fontSize), ac: e.getAttribute('autocapitalize'), sc: e.getAttribute('spellcheck') }));
       must(box.size >= 16 && box.ac === 'off' && box.sc === 'false', `${name}: the box would zoom or correct her spelling (${JSON.stringify(box)})`);
       const keys = await p.$$eval('.fada', e => e.map(x => x.dataset.f).join('')); must(keys === (REC.KEYS || ['á', 'é', 'í', 'ó', 'ú']).join(''), `${name}: the accent buttons are "${keys}"`);
+      if (REC.WRITE) must(!(await p.$('#fadas')) && (await txt('#ok')) === (i + 1 < n ? 'Next' : 'Check my answers'), `${name}: a History typed answer shows accent buttons or says "${await txt('#ok')}"`);
       if (i === 0) { must(!(await p.$eval('#undo', e => !e.hidden)), `${name}: "Go back one" shows on the first one`); must(await p.$eval('#ok', e => e.disabled), `${name}: Next is open with nothing typed`); await shot(''); }
       if (i === 1 && mode !== 'wrong') { const st0 = await rstate(); await tap('#stuck'); must((await rhelp()) === 3, `${name}: Stuck does not show three steps`);
         const want0 = REC.hint(st0.a).split('_')[0]; must((await p.$eval('#spellin', e => e.value)) === want0, `${name}: Stuck did not put "${want0}" in the box`); await shot('-stuck'); }
-      if (i === 1) { await tap('#undo'); await sleep(60); must((await txt('.rn')) === `1 of ${n}`, `${name}: "Go back one" did not go back`); const s0 = await rstate(); await typeIn(wrongAt === 0 ? s0.a + 'x' : s0.a); await tap('#ok'); await sleep(40); }
+      if (i === 1) { await tap('#undo'); await sleep(60); must((await txt('.rn')) === `1 of ${n}`, `${name}: "Go back one" did not go back`); const s0 = await rstate(); await typeIn(wrongAt === 0 ? bad(s0.a) : s0.a); await tap('#ok'); await sleep(40); }
       const now = await rstate(), fada = !usedFada && i !== wrongAt && /[áéíóúñ]/.test(now.a);
-      await typeIn(i === wrongAt ? now.a + 'x' : now.a, fada); if (fada) usedFada = true;
+      await typeIn(i === wrongAt ? bad(now.a) : now.a, fada); if (fada) usedFada = true;
       if (i === n - 1) await p.keyboard.press('Enter'); else await tap('#ok'); await sleep(30);
     }
     if (mode === 'wrong') {
@@ -651,7 +653,7 @@ async function reAct(name, k, q, mode, look) {
       must((await txt('.verdict')) === (n === 1 ? 'None are right yet.' : `${n - 1} of ${n} ${n === 2 ? 'is' : 'are'} right.`), `${name}: the tally says "${await txt('.verdict')}"`);
       await shot('-tally'); await tap('#next'); await sleep(80);
       const st = await rstate();
-      must((await txt('.rn')) === '1 of 1' && (await txt('.reitem s')) === st.a + 'x', `${name}: the wrong one did not come back with what she typed crossed out`);
+      must((await txt('.rn')) === '1 of 1' && (await txt('.reitem s')) === bad(st.a), `${name}: the wrong one did not come back with what she typed crossed out`);
       await shot('-again'); await typeIn(st.a); await tap('#ok');
     }
     must(await good(), `${name}: the right spellings were marked the wrong way`);
@@ -782,7 +784,7 @@ async function re(first) {
     if (!L.mix && L.stages.indexOf('see') >= 0) {
       await section(`${SB.pre}${L.id}-see`, () => reSee(T, L, look));
       await section(`${SB.pre}${L.id}-try`, () => reTry(T, L, mode, look));
-      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he' || SB.id === 'geography' || SB.id === 'irish' || SB.id === 'spanish' || SB.id === 'english') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
+      if (mode === 'wrong' && (first || ((SB.id === 'french' || SB.id === 'he' || SB.id === 'geography' || SB.id === 'history' || SB.id === 'irish' || SB.id === 'spanish' || SB.id === 'english') && S.tag === '375x667'))) await section(`${SB.pre}${L.id}-try-right`, () => reTry(T, L, 'right', S.tag === '375x667'));   // French: Stuck opened on every activity on the small phone
     }
     await section(`${SB.pre}${L.id}-quiz`, async () => {
       must((await reQuiz(T, L, qmode, look)) === REC.quizN(L), `${SB.name} ${L.id}: a clean quiz did not score full marks`);
@@ -1272,6 +1274,10 @@ async function walk(browser, w, h, first) {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     useSub('geography'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
   }
+  if (process.env.ONLY === 'hist') {
+    const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
+    useSub('history'); await re(first); await t.close(); if (first || w > 1000) await dadRE(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
+  }
   if (process.env.ONLY === 'english') {
     const t = await open(browser, w, h, appUrl('#k=test-anya')); await t.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await sleep(700);
     useSub('english'); await english(first); await t.close(); if (first || w > 1000) await dadEN(browser, w, h, S.tag); useSub('re'); notes.push(`[${S.tag}] ${S.n} screens looked at; most reading on one work screen: ${S.prose} words`); return;
@@ -1286,7 +1292,7 @@ async function walk(browser, w, h, first) {
     await p.waitForSelector('.subjects', { visible: true, timeout: 8000 }); await stop('home', { wait: 1600, long: true });
     must((await txt('.hello')).replace(/\s+/g, ' ') === 'Hi Anya,what would you like help with today?' || /Hi Anya,\s*what would you like help with today\?/.test(await txt('.hello')), 'home greeting is wrong: ' + await txt('.hello'));
     must((await p.$$eval('.subject span:last-child', e => e.map(x => x.textContent.trim()).join(','))) === 'Maths,English,Science,Geography,History,French,HE,RE,Irish,Spanish', 'home subjects are wrong');
-    await tap('.subject[href="#/s/history"]'); await stop('subject-soon', { wait: 700 }); await tap('.soon a.btn'); await sleep(500);
+    /* every subject is open now, so there is no "on its way" page left to visit */
     await tap('.subject[href="#/s/maths"]'); await stop('maths', { wait: 900 }); await tap('a.card'); await stop('lessons', { wait: 1100 });
   });
   for (const id of [1, 2, 3, 4]) {

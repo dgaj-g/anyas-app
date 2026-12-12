@@ -238,9 +238,9 @@
         const idx = queue[qi], it = act.items[idx], start = it.hint.split('_')[0];
         const ui = head(act, `<div class="reitem" id="item"><span class="rn">${qi + 1} of ${queue.length}</span><p class="rtext">${tx(it.text)}</p>${last[idx] ? `<p class="sub">You typed <s lang="${LANG}">${esc(last[idx])}</s>. Try again.</p>` : ''}</div>`);
         ui.ctl.innerHTML = `<div class="help" id="help" hidden></div>
-          <input class="spellin" id="spellin" type="text" lang="${LANG}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the ${TONGUE} here" value="${esc(given[idx])}">
-          <div class="fadas" id="fadas" style="grid-template-columns: repeat(${KEYS.length}, minmax(0, 1fr))">${KEYS.map(f => `<button class="btn soft small fada" type="button" data-f="${f}" aria-label="Put in ${f}">${f}</button>`).join('')}</div>
-          <button class="btn go" id="ok" type="button" disabled>${qi + 1 < queue.length ? 'Next' : 'Check my spellings'}</button>
+          <input class="spellin" id="spellin" type="text" lang="${LANG}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="${RE.WRITE ? 'Type your answer here' : `Type the ${TONGUE} here`}" value="${esc(given[idx])}">
+          ${KEYS.length ? `<div class="fadas" id="fadas" style="grid-template-columns: repeat(${KEYS.length}, minmax(0, 1fr))">${KEYS.map(f => `<button class="btn soft small fada" type="button" data-f="${f}" aria-label="Put in ${f}">${f}</button>`).join('')}</div>` : ''}
+          <button class="btn go" id="ok" type="button" disabled>${qi + 1 < queue.length ? 'Next' : RE.WRITE ? 'Check my answers' : 'Check my spellings'}</button>
           <div class="duo"><button class="btn soft small" id="undo" type="button"${qi ? '' : ' hidden'}>Go back one</button>${STUCK}</div>`;
         const box = ui.ctl.querySelector('#spellin'), ok = ui.ctl.querySelector('#ok');
         const showStart = () => { if (!norm(box.value)) box.value = start; box.focus(); box.setSelectionRange(box.value.length, box.value.length); sync(); };
@@ -272,7 +272,7 @@
         ui.ctl.querySelector('#next').onclick = () => { if (!R.live()) return; queue = wrong; qi = 0; show(); };
       }
       function finish() {
-        won(head(act, `<ul class="redone">${act.items.map(it => `<li>${tx(it.text)} <b lang="${LANG}">${esc(it.right)}</b></li>`).join('')}</ul>`), act, 'Every spelling is right.');
+        won(head(act, `<ul class="redone">${act.items.map(it => `<li>${tx(it.text)} <b lang="${LANG}">${esc(it.right)}</b></li>`).join('')}</ul>`), act, RE.WRITE ? 'Every answer is right.' : 'Every spelling is right.');
       }
       show();
     }
@@ -384,6 +384,7 @@
   if (window.FR) window.FRPlay = makePlay(window.FR, 'french');
   if (window.HE) window.HEPlay = makePlay(window.HE, 'he');
   if (window.GEO) window.GEOPlay = makePlay(window.GEO, 'geography');
+  if (window.HIST) window.HISTPlay = makePlay(window.HIST, 'history');
   if (window.GA) window.GAPlay = makePlay(window.GA, 'irish');
   if (window.ES) window.ESPlay = makePlay(window.ES, 'spanish');
 })();
